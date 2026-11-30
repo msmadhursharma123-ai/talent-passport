@@ -24,6 +24,11 @@ import type {
 } from "../types/SchoolMorningBriefModels";
 import { downloadOrSharePdfBlob } from "../../../services/platform/nativeDocumentService";
 import type { SchoolMorningBriefRawData } from "../repository/SchoolMorningBriefRepository";
+import {
+  SchoolMorningBriefMetricClassSectionScope,
+  projectSchoolMorningBriefMetricValueByClassSection,
+  SCHOOL_MORNING_BRIEF_ALL_CLASS_SECTION,
+} from "./SchoolMorningBriefMetricClassSectionScope";
 
 const STORAGE_PREFIX = "schoolAdminMorningBriefAcknowledgement";
 
@@ -653,7 +658,102 @@ export default function SchoolMorningBrief() {
         .school-morning-detail-week-summary,.school-morning-week-metrics{gap:6px}.school-morning-detail-week-summary span,.school-morning-week-metrics span{padding:8px;font-size:8px}.school-morning-detail-week-summary b,.school-morning-week-metrics b{font-size:12px}.school-morning-week-day{padding:10px}.school-morning-week-day-head strong{font-size:10px}.school-morning-week-day-head span,.school-morning-week-day-head>b{font-size:8px}.school-morning-week-metrics{margin-top:8px}.school-morning-week-metrics span{padding:7px}.school-morning-week-metrics b{font-size:11px}
         @media(max-width:1024px){.school-morning-detail-overlay{padding:10px}.school-morning-detail-modal{width:min(650px,100%);max-height:90vh;border-radius:18px}.school-morning-detail-head{padding:13px 14px 10px}.school-morning-detail-kicker{font-size:8px}.school-morning-detail-head h3{font-size:18px}.school-morning-detail-head p{font-size:9px}.school-morning-detail-body{padding:9px}.school-morning-detail-explanation strong{font-size:9px}.school-morning-detail-explanation p{font-size:8px}.school-morning-detail-classroom-head h4{font-size:10px}.school-morning-detail-classroom-head span{font-size:7px}.school-morning-detail-assignment{padding:8px}.school-morning-detail-assignment-head strong{font-size:9px}.school-morning-detail-assignment-head span{font-size:7px}.school-morning-detail-assignment-head>b{font-size:16px}.school-morning-detail-mini-grid span{font-size:7px}.school-morning-detail-student-block{padding:7px 8px}.school-morning-detail-student-head strong{font-size:7.5px}.school-morning-detail-student-head span{font-size:6.5px}.school-morning-detail-student-block p{font-size:7.5px}.school-morning-detail-doubt-top strong{font-size:8px}.school-morning-detail-doubt-top span{font-size:6.5px}.school-morning-detail-doubt-topic{font-size:7px}.school-morning-detail-doubt-text{font-size:8px}.school-morning-detail-doubt-meta{font-size:6.5px}.school-morning-detail-empty{font-size:7.5px}.school-morning-detail-resolution-note{font-size:7.5px}.school-morning-detail-week-summary span,.school-morning-week-metrics span{font-size:7px}.school-morning-detail-week-summary b,.school-morning-week-metrics b{font-size:11px}.school-morning-week-day{padding:9px}.school-morning-week-day-head strong{font-size:9px}.school-morning-week-day-head span,.school-morning-week-day-head>b{font-size:7px}.school-morning-week-metrics{margin-top:7px}.school-morning-week-metrics span{padding:6px}.school-morning-week-metrics b{font-size:10px}}
         @media(max-width:600px){.school-morning-detail-overlay{padding:7px}.school-morning-detail-modal{width:100%;max-width:none;max-height:93vh;border-radius:14px}.school-morning-detail-head{padding:10px 11px 8px}.school-morning-detail-kicker{font-size:6.5px;letter-spacing:.85px}.school-morning-detail-head h3{font-size:15px}.school-morning-detail-head p{font-size:7.5px}.school-morning-detail-close{width:27px;height:27px;font-size:18px}.school-morning-detail-body{padding:7px}.school-morning-detail-explanation{padding:7px 8px}.school-morning-detail-explanation strong{font-size:8px}.school-morning-detail-explanation p{font-size:7px}.school-morning-detail-classroom-head h4{font-size:8.5px}.school-morning-detail-classroom-head span{font-size:6px}.school-morning-detail-assignment{padding:7px}.school-morning-detail-assignment-head strong{font-size:8px}.school-morning-detail-assignment-head span{font-size:6.5px}.school-morning-detail-assignment-head>b{font-size:14px}.school-morning-detail-mini-grid{gap:4px;margin:6px 0}.school-morning-detail-mini-grid span{padding:5px;font-size:6.5px}.school-morning-detail-student-block{padding:6px 7px}.school-morning-detail-student-head strong{font-size:6.5px}.school-morning-detail-student-head span{font-size:5.5px}.school-morning-detail-student-block p{font-size:6.5px}.school-morning-detail-doubt-row{padding:7px}.school-morning-detail-doubt-top strong{font-size:7px}.school-morning-detail-doubt-top span{font-size:5.5px}.school-morning-detail-doubt-topic{font-size:6px}.school-morning-detail-doubt-text{font-size:6.8px}.school-morning-detail-doubt-meta{font-size:5.5px}.school-morning-detail-empty{font-size:6.5px}.school-morning-detail-resolution-note{font-size:6.5px}.school-morning-detail-week-summary span,.school-morning-week-metrics span{padding:6px;font-size:6.5px}.school-morning-detail-week-summary b,.school-morning-week-metrics b{font-size:10px}.school-morning-week-day{padding:7px}.school-morning-week-day-head strong{font-size:8px}.school-morning-week-day-head span,.school-morning-week-day-head>b{font-size:6px}.school-morning-week-metrics{margin-top:6px}.school-morning-week-metrics span{padding:6px}.school-morning-week-metrics b{font-size:9px}}
-      `}</style>
+.school-morning-detail-scope-filter{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 9px;margin-bottom:8px;border:1px solid #E2E8F0;border-radius:11px;background:#F8FAFC}.school-morning-detail-scope-filter-copy{min-width:0}.school-morning-detail-scope-filter-copy strong{display:block;color:#0F172A;font-size:7px;line-height:1.3;font-weight:950}.school-morning-detail-scope-filter-copy span{display:block;margin-top:2px;color:#64748B;font-size:5.8px;line-height:1.35;font-weight:700}.school-morning-detail-scope-select{flex:0 1 185px;min-width:135px;height:30px;padding:0 8px;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;color:#0F172A;font-size:7px;font-weight:800;line-height:1.2;font-family:inherit;cursor:pointer}.school-morning-detail-scope-select:focus-visible{outline:2px solid #F97316;outline-offset:2px}
+        @media(max-width:600px){.school-morning-detail-scope-filter{flex-direction:column;align-items:stretch}.school-morning-detail-scope-select{width:100%;min-width:0;flex-basis:auto}}
+        /* V4: targeted readability-only upgrade for every existing second-level Morning Brief detail popup.
+           No data, calculation, fetch, canonical, resolver, or popup structure changes. */
+        .school-morning-detail-kicker{font-size:12px !important;letter-spacing:1.2px !important}
+        .school-morning-detail-head h3{font-size:28px !important;line-height:1.2 !important}
+        .school-morning-detail-head p{font-size:13px !important;line-height:1.45 !important}
+        .school-morning-detail-close{width:38px !important;height:38px !important;font-size:24px !important}
+        .school-morning-detail-explanation strong{font-size:13px !important}
+        .school-morning-detail-explanation p{font-size:11.5px !important;line-height:1.55 !important}
+        .school-morning-detail-classroom-head h4{font-size:13px !important;line-height:1.35 !important}
+        .school-morning-detail-classroom-head span{font-size:10px !important}
+        .school-morning-detail-assignment-head strong{font-size:12.5px !important;line-height:1.4 !important}
+        .school-morning-detail-assignment-head span{font-size:10.5px !important}
+        .school-morning-detail-assignment-head>b{font-size:22px !important}
+        .school-morning-detail-mini-grid span{font-size:10.5px !important;line-height:1.35 !important}
+        .school-morning-detail-student-head strong{font-size:10.5px !important}
+        .school-morning-detail-student-head span{font-size:9.5px !important}
+        .school-morning-detail-student-block p{font-size:10px !important;line-height:1.55 !important}
+        .school-morning-detail-doubt-top strong{font-size:11.5px !important}
+        .school-morning-detail-doubt-top span{font-size:9.5px !important}
+        .school-morning-detail-doubt-topic{font-size:10px !important}
+        .school-morning-detail-doubt-text{font-size:10.5px !important;line-height:1.5 !important}
+        .school-morning-detail-doubt-meta{font-size:9px !important}
+        .school-morning-detail-empty{font-size:10.5px !important;line-height:1.5 !important}
+        .school-morning-detail-resolution-note{font-size:10px !important}
+        .school-morning-detail-week-summary span,.school-morning-week-metrics span{font-size:10.5px !important}
+        .school-morning-detail-week-summary b,.school-morning-week-metrics b{font-size:14px !important}
+        .school-morning-week-day-head strong{font-size:12px !important}
+        .school-morning-week-day-head span,.school-morning-week-day-head>b{font-size:10px !important}
+        .school-morning-detail-scope-filter-copy strong{font-size:11px !important}
+        .school-morning-detail-scope-filter-copy span{font-size:9.5px !important}
+        .school-morning-detail-scope-select{font-size:11px !important;height:34px !important}
+        @media(max-width:1024px){
+          .school-morning-detail-kicker{font-size:11px !important}
+          .school-morning-detail-head h3{font-size:24px !important}
+          .school-morning-detail-head p{font-size:11.5px !important}
+          .school-morning-detail-close{width:34px !important;height:34px !important;font-size:22px !important}
+          .school-morning-detail-explanation strong{font-size:12px !important}
+          .school-morning-detail-explanation p{font-size:10.5px !important}
+          .school-morning-detail-classroom-head h4{font-size:12px !important}
+          .school-morning-detail-classroom-head span{font-size:9.5px !important}
+          .school-morning-detail-assignment-head strong{font-size:11px !important}
+          .school-morning-detail-assignment-head span{font-size:9.5px !important}
+          .school-morning-detail-assignment-head>b{font-size:19px !important}
+          .school-morning-detail-mini-grid span{font-size:9.5px !important}
+          .school-morning-detail-student-head strong{font-size:9.5px !important}
+          .school-morning-detail-student-head span{font-size:8.5px !important}
+          .school-morning-detail-student-block p{font-size:9.5px !important}
+          .school-morning-detail-doubt-top strong{font-size:10.5px !important}
+          .school-morning-detail-doubt-top span{font-size:8.5px !important}
+          .school-morning-detail-doubt-topic{font-size:9px !important}
+          .school-morning-detail-doubt-text{font-size:9.5px !important}
+          .school-morning-detail-doubt-meta{font-size:8px !important}
+          .school-morning-detail-empty{font-size:9.5px !important}
+          .school-morning-detail-resolution-note{font-size:9.5px !important}
+          .school-morning-detail-week-summary span,.school-morning-week-metrics span{font-size:9.5px !important}
+          .school-morning-detail-week-summary b,.school-morning-week-metrics b{font-size:13px !important}
+          .school-morning-week-day-head strong{font-size:11px !important}
+          .school-morning-week-day-head span,.school-morning-week-day-head>b{font-size:9px !important}
+          .school-morning-detail-scope-filter-copy strong{font-size:10.5px !important}
+          .school-morning-detail-scope-filter-copy span{font-size:9px !important}
+          .school-morning-detail-scope-select{font-size:10.5px !important;height:34px !important}
+        }
+        @media(max-width:600px){
+          .school-morning-detail-kicker{font-size:9px !important;letter-spacing:1px !important}
+          .school-morning-detail-head h3{font-size:20px !important;line-height:1.2 !important}
+          .school-morning-detail-head p{font-size:10.5px !important;line-height:1.45 !important}
+          .school-morning-detail-close{width:31px !important;height:31px !important;font-size:21px !important}
+          .school-morning-detail-explanation strong{font-size:10.5px !important}
+          .school-morning-detail-explanation p{font-size:9.5px !important;line-height:1.5 !important}
+          .school-morning-detail-classroom-head h4{font-size:10.5px !important}
+          .school-morning-detail-classroom-head span{font-size:8.5px !important}
+          .school-morning-detail-assignment-head strong{font-size:10px !important}
+          .school-morning-detail-assignment-head span{font-size:8.5px !important}
+          .school-morning-detail-assignment-head>b{font-size:17px !important}
+          .school-morning-detail-mini-grid span{font-size:8.5px !important;line-height:1.35 !important}
+          .school-morning-detail-student-head strong{font-size:8.5px !important}
+          .school-morning-detail-student-head span{font-size:7.5px !important}
+          .school-morning-detail-student-block p{font-size:8.5px !important;line-height:1.5 !important}
+          .school-morning-detail-doubt-top strong{font-size:9.5px !important}
+          .school-morning-detail-doubt-top span{font-size:7.5px !important}
+          .school-morning-detail-doubt-topic{font-size:8.5px !important}
+          .school-morning-detail-doubt-text{font-size:9px !important;line-height:1.45 !important}
+          .school-morning-detail-doubt-meta{font-size:7.5px !important}
+          .school-morning-detail-empty{font-size:9px !important;line-height:1.45 !important}
+          .school-morning-detail-resolution-note{font-size:8.5px !important}
+          .school-morning-detail-week-summary span,.school-morning-week-metrics span{font-size:8.5px !important}
+          .school-morning-detail-week-summary b,.school-morning-week-metrics b{font-size:12px !important}
+          .school-morning-week-day-head strong{font-size:10px !important}
+          .school-morning-week-day-head span,.school-morning-week-day-head>b{font-size:8.5px !important}
+          .school-morning-detail-scope-filter-copy strong{font-size:10px !important}
+          .school-morning-detail-scope-filter-copy span{font-size:8.5px !important}
+          .school-morning-detail-scope-select{font-size:10.5px !important;height:36px !important}
+        }
+              `}</style>
 
       <div ref={modalRef} className="school-morning-brief-modal">
         <header className="school-morning-brief-head">
@@ -735,7 +835,7 @@ export default function SchoolMorningBrief() {
         </footer>
       </div>
 
-      {detail ? <MorningBriefDetailPopup detail={detail} brief={brief} onClose={() => setDetail(null)} /> : null}
+      {detail && rawData ? <MorningBriefDetailPopup detail={detail} brief={brief} rawData={rawData} onClose={() => setDetail(null)} /> : null}
     </div>
   );
 }
@@ -934,23 +1034,30 @@ function MetricAssignmentDetail({ assignment, metric }: { assignment: SchoolMorn
   );
 }
 
-function MetricDetailPopup({ metric, classrooms, value, onClose }: { metric: MorningBriefMetric; classrooms: SchoolMorningBriefClassroomDetail[]; value: number | null; onClose: () => void }) {
+function MetricDetailPopup({ metric, classrooms, rawData, value, onClose }: { metric: MorningBriefMetric; classrooms: SchoolMorningBriefClassroomDetail[]; rawData: SchoolMorningBriefRawData; value: number | null; onClose: () => void }) {
   return (
     <div className="school-morning-detail-overlay" role="dialog" aria-modal="true" aria-labelledby="school-morning-detail-title">
       <div className="school-morning-detail-modal">
-        <header className="school-morning-detail-head">
-          <div><p className="school-morning-detail-kicker">VERIFY THE MORNING BRIEF</p><h3 id="school-morning-detail-title">{detailTitle(metric)}</h3><p>{score(value)} · {classrooms.length} class · section · subject groups</p></div>
-          <button type="button" className="school-morning-detail-close" onClick={onClose} aria-label="Close detail popup">×</button>
-        </header>
-        <div className="school-morning-detail-body">
-          <div className="school-morning-detail-explanation"><strong>How this number is calculated</strong><p>{detailExplanation(metric)}</p></div>
-          {classrooms.map((classroom) => (
-            <section key={classroom.classroomKey} className="school-morning-detail-classroom">
-              <div className="school-morning-detail-classroom-head"><h4>{classroom.classroom}</h4><span>{classroom.assignmentDetails.length} teacher assignment{classroom.assignmentDetails.length === 1 ? "" : "s"}</span></div>
-              {classroom.assignmentDetails.map((assignment) => <MetricAssignmentDetail key={assignment.assignmentId} assignment={assignment} metric={metric} />)}
-            </section>
-          ))}
-        </div>
+        <SchoolMorningBriefMetricClassSectionScope rawData={rawData} classrooms={classrooms}>
+          {({ classrooms: filteredClassrooms, selectedClassSection, selectedClassSectionLabel }) => (
+            <>
+              <header className="school-morning-detail-head">
+                <div><p className="school-morning-detail-kicker">VERIFY THE MORNING BRIEF</p><h3 id="school-morning-detail-title">{detailTitle(metric)}</h3><p>{score(selectedClassSection === SCHOOL_MORNING_BRIEF_ALL_CLASS_SECTION ? value : projectSchoolMorningBriefMetricValueByClassSection(classrooms, metric, selectedClassSection))} · {filteredClassrooms.length} class · section · subject groups{selectedClassSectionLabel !== "All Classes & Sections" ? ` · ${selectedClassSectionLabel}` : ""}</p></div>
+                <button type="button" className="school-morning-detail-close" onClick={onClose} aria-label="Close detail popup">×</button>
+              </header>
+              <div className="school-morning-detail-body">
+                {filteredClassrooms.length === 0 ? (
+                  <div className="school-morning-detail-empty">No yesterday detail was recorded for {selectedClassSectionLabel}.</div>
+                ) : filteredClassrooms.map((classroom) => (
+                  <section key={classroom.classroomKey} className="school-morning-detail-classroom">
+                    <div className="school-morning-detail-classroom-head"><h4>{classroom.classroom}</h4><span>{classroom.assignmentDetails.length} teacher assignment{classroom.assignmentDetails.length === 1 ? "" : "s"}</span></div>
+                    {classroom.assignmentDetails.map((assignment) => <MetricAssignmentDetail key={assignment.assignmentId} assignment={assignment} metric={metric} />)}
+                  </section>
+                ))}
+              </div>
+            </>
+          )}
+        </SchoolMorningBriefMetricClassSectionScope>
       </div>
     </div>
   );
@@ -1010,14 +1117,14 @@ function DoubtDetailPopup({ row, detail, onClose }: { row: SchoolMorningBriefDou
   );
 }
 
-function MorningBriefDetailPopup({ detail, brief, onClose }: { detail: MorningBriefDetail; brief: SchoolMorningBriefModel; onClose: () => void }) {
+function MorningBriefDetailPopup({ detail, brief, rawData, onClose }: { detail: MorningBriefDetail; brief: SchoolMorningBriefModel; rawData: SchoolMorningBriefRawData; onClose: () => void }) {
   if (detail.kind === "metric") {
     const value = detail.metric === "health" ? brief.yesterdayLearningHealth :
       detail.metric === "understanding" ? brief.yesterdayUnderstandingRate :
       detail.metric === "partial" ? brief.yesterdayPartialUnderstandingRate :
       detail.metric === "didntUnderstand" ? brief.yesterdayDidntUnderstandRate :
       detail.metric === "doubt" ? brief.yesterdayDoubtRate : brief.yesterdayDoubtClosureRate;
-    return <MetricDetailPopup metric={detail.metric} classrooms={detail.classrooms} value={value} onClose={onClose} />;
+    return <MetricDetailPopup metric={detail.metric} classrooms={detail.classrooms} rawData={rawData} value={value} onClose={onClose} />;
   }
   if (detail.kind === "doubt") return <DoubtDetailPopup row={detail.row} detail={detail.detail} onClose={onClose} />;
   return <WeeklyDetailPopup row={detail.row} attention={detail.attention} dailyDetails={detail.dailyDetails} onClose={onClose} />;
