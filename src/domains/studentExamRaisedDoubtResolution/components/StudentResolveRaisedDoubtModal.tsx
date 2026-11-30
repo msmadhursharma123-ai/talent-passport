@@ -2,16 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { buildExamPreparationRange } from "../../examPreparationIntelligence/canonical/ExamPreparationDate";
 import {
   getStudentRaisedDoubtGroups,
-  resolveStudentRaisedDoubtGroups,
 } from "../service/StudentResolveRaisedDoubtService";
 import type {
   StudentResolveRaisedDoubtGroup,
+  StudentResolveRaisedDoubtResolution,
   StudentResolveRaisedDoubtTimeFilter,
 } from "../types/StudentResolveRaisedDoubtTypes";
+import StudentExamDoubtVerificationFlow from "../../studentExamDoubtVerification/components/StudentExamDoubtVerificationFlow";
 
 const ALL_SUBJECTS = "ALL_SUBJECTS";
 
-type Step = "select" | "confirm" | "success";
+type Step = "select" | "confirm" | "verification" | "success";
+type VerificationOutcome = "VERIFIED" | "UNRESOLVED" | "BLOCKED";
 
 interface Props {
   subjectOptions: string[];
@@ -61,6 +63,10 @@ export default function StudentResolveRaisedDoubtModal({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [verificationIndex, setVerificationIndex] = useState(0);
+  const [verificationSummary, setVerificationSummary] = useState({ verified: 0, unresolved: 0, blocked: 0 });
+  const verificationResultsRef = useRef<Record<string, VerificationOutcome>>({});
+  const verificationAdvanceRef = useRef<number | null>(null);
   const loadRequestRef = useRef(0);
 
   const range = useMemo(
@@ -150,6 +156,10 @@ export default function StudentResolveRaisedDoubtModal({
     setCustomEnd(initialCustomEnd);
     setGroups([]);
     setSelectedKeys(new Set());
+    verificationResultsRef.current = {};
+    verificationAdvanceRef.current = null;
+    setVerificationSummary({ verified: 0, unresolved: 0, blocked: 0 });
+    setVerificationIndex(0);
   }
 
   function closeModal() {
@@ -160,6 +170,10 @@ export default function StudentResolveRaisedDoubtModal({
     setError("");
     setGroups([]);
     setSelectedKeys(new Set());
+    verificationResultsRef.current = {};
+    verificationAdvanceRef.current = null;
+    setVerificationSummary({ verified: 0, unresolved: 0, blocked: 0 });
+    setVerificationIndex(0);
   }
 
   function toggleGroup(key: string) {
@@ -182,40 +196,77 @@ export default function StudentResolveRaisedDoubtModal({
     });
   }
 
-  async function confirmResolution() {
+  function beginVerification() {
     if (!selectedGroups.length || saving) return;
 
-    setSaving(true);
+    const initial: Record<string, VerificationOutcome> = {};
+    verificationResultsRef.current = initial;
+    setVerificationSummary({ verified: 0, unresolved: 0, blocked: 0 });
+    setVerificationIndex(0);
     setError("");
+    setSaving(true);
+    setStep("verification");
+  }
+
+  function recordVerificationOutcome(
+    key: string,
+    outcome: VerificationOutcome,
+  ) {
+    const next = { ...verificationResultsRef.current, [key]: outcome };
+    verificationResultsRef.current = next;
+  }
+
+  async function finishVerification() {
+    const outcomes = verificationResultsRef.current;
+    const verified = Object.values(outcomes).filter((value) => value === "VERIFIED").length;
+    const unresolved = Object.values(outcomes).filter((value) => value === "UNRESOLVED").length;
+    const blocked = Object.values(outcomes).filter((value) => value === "BLOCKED").length;
+
+    setVerificationSummary({ verified, unresolved, blocked });
+    setSaving(false);
+    setStep("success");
 
     try {
-      await resolveStudentRaisedDoubtGroups(selectedGroups);
-      setStep("success");
-
-      // Database resolution has already succeeded. A UI refresh failure must
-      // never be reported as a failed resolution because that could cause the
-      // student to submit the same resolution twice.
-      try {
-        await onResolved?.();
-      } catch (refreshError) {
-        console.error(
-          "STUDENT RESOLVE RAISED DOUBT REFRESH FAILED",
-          refreshError,
-        );
-      }
-    } catch (saveError) {
+      await onResolved?.();
+    } catch (refreshError) {
       console.error(
-        "STUDENT RESOLVE RAISED DOUBT SAVE FAILED",
-        saveError,
+        "STUDENT RESOLVE RAISED DOUBT REFRESH FAILED",
+        refreshError,
       );
-      setError(
-        "The selected doubts could not be resolved. Please refresh the Exam Preparation page and try again.",
-      );
-      setStep("select");
-    } finally {
-      setSaving(false);
     }
   }
+
+  function continueVerificationQueue(outcome: VerificationOutcome) {
+    if (verificationAdvanceRef.current === verificationIndex) return;
+    verificationAdvanceRef.current = verificationIndex;
+
+    const currentGroup = selectedGroups[verificationIndex];
+    const currentKey = currentGroup?.key ?? "";
+    if (currentKey) recordVerificationOutcome(currentKey, outcome);
+
+    const nextIndex = verificationIndex + 1;
+    if (nextIndex < selectedGroups.length) {
+      setVerificationIndex(nextIndex);
+      return;
+    }
+
+    void finishVerification();
+  }
+
+  const verificationResolution: StudentResolveRaisedDoubtResolution | null =
+    selectedGroups[verificationIndex]?.rows[0]
+      ? {
+          canonicalRowId: String(selectedGroups[verificationIndex].rows[0].id ?? ""),
+          pendingDoubtId: String(selectedGroups[verificationIndex].rows[0].pendingDoubtId ?? "") || null,
+          liveRowId: String(selectedGroups[verificationIndex].rows[0].liveRowId ?? "") || null,
+          studentUuid: String(selectedGroups[verificationIndex].rows[0].studentUuid ?? ""),
+          teacherAssignmentUuid: String(selectedGroups[verificationIndex].rows[0].teacherAssignmentUuid ?? ""),
+          subjectName: String(selectedGroups[verificationIndex].rows[0].subjectName ?? ""),
+          topicName: String(selectedGroups[verificationIndex].rows[0].topicName ?? ""),
+          subtopicName: String(selectedGroups[verificationIndex].rows[0].conceptName ?? ""),
+          canonicalDate: String(selectedGroups[verificationIndex].rows[0].canonicalDate ?? ""),
+        }
+      : null;
 
   return (
     <>
@@ -483,12 +534,57 @@ export default function StudentResolveRaisedDoubtModal({
                   <button
                     type="button"
                     className="student-resolve-raised-primary-button"
-                    onClick={() => void confirmResolution()}
+                    onClick={beginVerification}
                     disabled={saving}
                   >
-                    {saving ? "SAVING…" : "YES, RESOLVE"}
+                    YES, RESOLVE
                   </button>
                 </div>
+              </div>
+            ) : null}
+
+            {step === "verification" ? (
+              <div className="student-resolve-raised-body">
+                <div className="student-resolve-raised-message-copy" style={{ marginBottom: 8 }}>
+                  Verifying doubt {verificationIndex + 1} of {selectedGroups.length}. Answer every Cross Question correctly to resolve this exact doubt.
+                </div>
+
+                {verificationResolution ? (
+                  <StudentExamDoubtVerificationFlow
+                    key={`${verificationResolution.canonicalRowId}-${verificationIndex}`}
+                    resolution={verificationResolution}
+                    onVerified={() => {
+                      continueVerificationQueue("VERIFIED");
+                    }}
+                    onContinue={(outcome) => {
+                      continueVerificationQueue(outcome);
+                    }}
+                    onError={(verificationError) => {
+                      console.error(
+                        "STUDENT EXAM DOUBT VERIFICATION ERROR",
+                        verificationError,
+                      );
+                    }}
+                  />
+                ) : (
+                  <div className="student-resolve-raised-message-panel">
+                    <div className="student-resolve-raised-message-title">
+                      Verification unavailable
+                    </div>
+                    <div className="student-resolve-raised-message-copy">
+                      This selected doubt does not have a valid originating Daily Log identity, so it was not resolved.
+                    </div>
+                    <div className="student-resolve-raised-message-actions">
+                      <button
+                        type="button"
+                        className="student-resolve-raised-primary-button"
+                        onClick={() => continueVerificationQueue("UNRESOLVED")}
+                      >
+                        CONTINUE
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : null}
 
@@ -497,12 +593,15 @@ export default function StudentResolveRaisedDoubtModal({
                 <div className="student-resolve-raised-success-icon">✓</div>
 
                 <div className="student-resolve-raised-message-title">
-                  Doubt resolved successfully
+                  {verificationSummary.unresolved > 0 || verificationSummary.blocked > 0
+                    ? "Verification completed with unresolved doubts"
+                    : "Doubt resolved successfully"}
                 </div>
 
                 <div className="student-resolve-raised-message-copy">
-                  Your Exam Preparation data has been updated. The page will
-                  now show the current unresolved doubts.
+                  {verificationSummary.unresolved === 0 && verificationSummary.blocked === 0
+                    ? "All selected doubts passed verification. Your Exam Preparation data has been updated."
+                    : `${verificationSummary.verified} doubt${verificationSummary.verified === 1 ? "" : "s"} resolved. ${verificationSummary.unresolved + verificationSummary.blocked} doubt${verificationSummary.unresolved + verificationSummary.blocked === 1 ? " remains" : "s remain"} unresolved. Wrong-answer cases carry the server-enforced 24-hour cooldown; blocked cases were not counted as verification failures.`}
                 </div>
 
                 <div className="student-resolve-raised-success-actions">
