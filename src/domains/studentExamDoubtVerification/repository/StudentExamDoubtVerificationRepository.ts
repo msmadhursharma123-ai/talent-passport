@@ -191,7 +191,28 @@ export async function tryResolveHistoricalExamDoubt(
   if (capability !== "LEGACY_FALLBACK") return "NOT_LEGACY";
 
   const result = await resolveStudentRaisedDoubts([resolution]);
-  if (!Array.isArray(result) || result.length === 0) {
+
+  // The canonical resolver returns a JSON object, not the raw resolutions
+  // array. Fail closed unless the response proves that this exact canonical
+  // identity was resolved. Never treat a truthy/unknown response as success.
+  const response =
+    result && typeof result === "object" && !Array.isArray(result)
+      ? result as { resolved_count?: unknown; resolutions?: unknown }
+      : null;
+  const resolutionResults = Array.isArray(response?.resolutions)
+    ? response.resolutions
+    : [];
+  const resolvedCount = response?.resolved_count;
+  const confirmed = resolutionResults.length === 1
+    && typeof resolvedCount === "number"
+    && Number.isInteger(resolvedCount)
+    && resolvedCount === 1
+    && resolutionResults[0]?.resolved === true
+    && clean(resolutionResults[0]?.canonical_row_id) === clean(resolution.canonicalRowId)
+    && clean(resolutionResults[0]?.pending_doubt_id) === clean(resolution.pendingDoubtId)
+    && clean(resolutionResults[0]?.live_row_id) === clean(resolution.liveRowId);
+
+  if (!confirmed) {
     throw new Error("Exam Canonical resolution did not confirm the exact selected doubt.");
   }
 
