@@ -183,7 +183,6 @@ function buildMetricPrintSections(
   value: number | null,
 ) {
   const title = detailTitle(metric);
-  const explanation = detailExplanation(metric);
   const classroomHtml = classrooms.map((classroom) => `
     <section class="classroom-detail">
       <div class="classroom-detail-head">
@@ -209,7 +208,6 @@ function buildMetricPrintSections(
   return `
     <section class="report-section">
       <div class="detail-title-row"><div><div class="kicker">VERIFY THE MORNING BRIEF</div><h2>${escapeHtml(title)}</h2></div><strong class="detail-total">${escapeHtml(score(value))}</strong></div>
-      <div class="explanation"><strong>How this number is calculated</strong><p>${escapeHtml(explanation)}</p></div>
       ${classroomHtml || `<div class="detail-empty">No classroom detail was available.</div>`}
     </section>
   `;
@@ -944,17 +942,6 @@ function detailTitle(metric: MorningBriefMetric) {
     didntUnderstand: "Did Not Understand — Student Detail",
     doubt: "Raised Doubt % — Student & Doubt Detail",
     closure: "Doubt Closure — Resolution Detail",
-  }[metric];
-}
-
-function detailExplanation(metric: MorningBriefMetric) {
-  return {
-    health: "The percentage is kept exactly on the canonical learning calculation already used by the Morning Brief: each lecture calculates learning health from complete + half of partial responses over eligible students; lecture health is then averaged per assignment and the assignment percentages are averaged for the school.",
-    understanding: "The percentage is the canonical full-understanding rate: complete understanding observations divided by eligible student observations for each assignment, followed by the same unweighted assignment average used by the existing card.",
-    partial: "The percentage is the canonical partial-understanding rate: partial observations divided by eligible student observations for each assignment, followed by the same unweighted assignment average used by the existing card.",
-    didntUnderstand: "The percentage is the canonical did-not-understand rate: did-not-understand observations divided by eligible student observations for each assignment, followed by the same unweighted assignment average used by the existing card.",
-    doubt: "This card is the existing learning-doubt percentage. It is calculated from partial + did-not-understand observations over eligible observations. The detail also shows actual Loop 2 / Live-reconciled doubt records when they exist; these are evidence behind the classroom intelligence, not a replacement for the displayed percentage.",
-    closure: "The displayed closure percentage remains the canonical doubt-closure calculation: resolved doubts divided by all doubts in the same assignment cohort. A zero-doubt cohort remains 0%, exactly as in the existing implementation.",
   }[metric];
 }
 
