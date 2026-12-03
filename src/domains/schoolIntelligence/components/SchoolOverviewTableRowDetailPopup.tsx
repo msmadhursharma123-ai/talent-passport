@@ -1,8 +1,5 @@
-import type { KeyboardEvent } from "react";
-import type {
-  SchoolOverviewTableRowDetailMetricSummary,
-  SchoolOverviewTableRowDetailSnapshot,
-} from "../types/SchoolOverviewTableRowDetailModels";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { SchoolOverviewTableRowDetailSnapshot } from "../types/SchoolOverviewTableRowDetailModels";
 
 function CloseButton({ onClose }: { onClose: () => void }) {
   return (
@@ -43,45 +40,6 @@ function ParameterCard({
       </div>
       <p>{detail}</p>
     </article>
-  );
-}
-
-function MetricBreakdown({ value }: { value: SchoolOverviewTableRowDetailMetricSummary }) {
-  return (
-    <div className="school-overview-table-detail-parameter-grid">
-      <ParameterCard
-        title="Response %"
-        value={`${value.responseRate}%`}
-        detail={`${value.studentsResponded} of ${value.totalStudents} unique students submitted at least one valid learning response. ${value.responseObservations} valid responses across ${value.eligibleObservations} eligible observations; the Response % above is the canonical classroom response metric.`}
-      />
-      <ParameterCard
-        title="Understanding %"
-        value={`${value.understandingRate}%`}
-        detail={`${value.completeObservations} complete-understanding observations.`}
-      />
-      <ParameterCard
-        title="Partial %"
-        value={`${value.partialRate}%`}
-        detail={`${value.partialObservations} partial-understanding observations.`}
-      />
-      <ParameterCard
-        title="Doubt %"
-        value={`${value.doubtRate}%`}
-        detail={`${value.partialObservations + value.didntUnderstandObservations} partial / did-not-understand observations.`}
-      />
-      <ParameterCard
-        title="Doubt Closure %"
-        value={value.doubtsUnavailable ? "Unavailable" : `${value.doubtClosureRate}%`}
-        detail={value.doubtsUnavailable
-          ? "Doubt information is currently unavailable."
-          : `${value.doubtsResolved} resolved of ${value.doubtsRaised} raised doubts.`}
-      />
-      <ParameterCard
-        title="Class Health %"
-        value={`${value.classHealthPercentage}%`}
-        detail={`Average learning health across ${value.lectureCount} published lessons in this period.`}
-      />
-    </div>
   );
 }
 
@@ -169,11 +127,16 @@ function StudentsSection({ detail }: { detail: SchoolOverviewTableRowDetailSnaps
   );
 }
 
-function DailyMetricSection({ detail }: { detail: SchoolOverviewTableRowDetailSnapshot }) {
+function ResponseSection({ detail }: { detail: SchoolOverviewTableRowDetailSnapshot }) {
+  const value = detail.overall;
   return (
     <section className="school-overview-table-detail-section">
       <SectionHead title="3. Response %" />
-      <MetricBreakdown value={detail.overall} />
+      <ParameterCard
+        title="Response %"
+        value={`${value.responseRate}%`}
+        detail={`${value.studentsResponded} of ${value.totalStudents} unique students submitted at least one valid learning response. ${value.responseObservations} valid responses across ${value.eligibleObservations} eligible observations; the Response % above is the canonical classroom response metric.`}
+      />
       <DailyRows detail={detail} metric="response" />
     </section>
   );
@@ -281,6 +244,54 @@ function MetricSection({
   );
 }
 
+type DetailSectionKey =
+  | "topics"
+  | "students"
+  | "response"
+  | "understanding"
+  | "partial"
+  | "doubt"
+  | "closure"
+  | "health";
+
+const DETAIL_SECTION_OPTIONS: Array<{ value: DetailSectionKey; label: string }> = [
+  { value: "topics", label: "Topics Taught" },
+  { value: "students", label: "Total Students" },
+  { value: "response", label: "Response %" },
+  { value: "understanding", label: "Understanding %" },
+  { value: "partial", label: "Partial %" },
+  { value: "doubt", label: "Doubt %" },
+  { value: "closure", label: "Doubt Closure %" },
+  { value: "health", label: "Class Health %" },
+];
+
+function SelectedDetailSection({
+  detail,
+  section,
+}: {
+  detail: SchoolOverviewTableRowDetailSnapshot;
+  section: DetailSectionKey;
+}) {
+  switch (section) {
+    case "topics":
+      return <TopicsSection detail={detail} />;
+    case "students":
+      return <StudentsSection detail={detail} />;
+    case "response":
+      return <ResponseSection detail={detail} />;
+    case "understanding":
+      return <MetricSection number="4" title="Understanding %" detail={detail} metric="understanding" />;
+    case "partial":
+      return <MetricSection number="5" title="Partial %" detail={detail} metric="partial" />;
+    case "doubt":
+      return <MetricSection number="6" title="Doubt %" detail={detail} metric="doubt" />;
+    case "closure":
+      return <MetricSection number="7" title="Doubt Closure %" detail={detail} metric="closure" />;
+    case "health":
+      return <MetricSection number="8" title="Class Health %" detail={detail} metric="health" />;
+  }
+}
+
 export default function SchoolOverviewTableRowDetailPopup({
   detail,
   loading,
@@ -292,6 +303,19 @@ export default function SchoolOverviewTableRowDetailPopup({
   error: string;
   onClose: () => void;
 }) {
+  const [selectedSection, setSelectedSection] = useState<DetailSectionKey>("topics");
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSelectedSection("topics");
+  }, [detail?.assignmentUuid]);
+
+  useEffect(() => {
+    if (detail && !loading && !error) {
+      bodyRef.current?.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, [selectedSection, detail, loading, error]);
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") onClose();
   }
@@ -315,7 +339,7 @@ export default function SchoolOverviewTableRowDetailPopup({
           <CloseButton onClose={onClose} />
         </header>
 
-        <div className="school-overview-table-detail-body">
+        <div className="school-overview-table-detail-body" ref={bodyRef}>
           {loading ? (
             <div className="school-overview-table-detail-loading">Preparing the classroom evidence for the selected period…</div>
           ) : error ? (
@@ -328,14 +352,23 @@ export default function SchoolOverviewTableRowDetailPopup({
                 <p>This view explains every number shown in the selected row. The first figure is the overall result for the selected period, followed by the day-by-day evidence. No technical database or system terminology is used here.</p>
               </section>
 
-              <TopicsSection detail={detail} />
-              <StudentsSection detail={detail} />
-              <DailyMetricSection detail={detail} />
-              <MetricSection number="4" title="Understanding %" detail={detail} metric="understanding" />
-              <MetricSection number="5" title="Partial %" detail={detail} metric="partial" />
-              <MetricSection number="6" title="Doubt %" detail={detail} metric="doubt" />
-              <MetricSection number="7" title="Doubt Closure %" detail={detail} metric="closure" />
-              <MetricSection number="8" title="Class Health %" detail={detail} metric="health" />
+              <div className="school-overview-table-detail-selector">
+                <label htmlFor="school-overview-table-detail-section-select">View detail for</label>
+                <select
+                  id="school-overview-table-detail-section-select"
+                  aria-label="Choose classroom detail section"
+                  value={selectedSection}
+                  onChange={event => setSelectedSection(event.target.value as DetailSectionKey)}
+                >
+                  {DETAIL_SECTION_OPTIONS.map(option => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <SelectedDetailSection detail={detail} section={selectedSection} />
             </>
           ) : null}
         </div>
