@@ -549,12 +549,49 @@ function buildResponses(raw: SchoolOverviewCardDetailRawData) {
         subjectName: clean(assignment.subject_name, "Subject"),
         teacherNames: [teacherMap.get(String(assignment.teacher_uuid)) ?? "Teacher"],
         students: [],
+        absentStudents: [],
+        notSubmittedStudents: [],
       };
       group.students.push({
         studentUuid: clean(row.student_uuid),
         studentName: names.get(clean(row.student_uuid)) ?? "Student",
         response: level === COMPLETE ? "Completely understood" : level === PARTIAL ? "Partially understood" : "Didn't understand",
       });
+      byGroup.set(groupKey, group);
+      days.set(date, byGroup);
+    }
+
+    const rowByStudent = new Map(rows.map(row => [clean(row.student_uuid), row]));
+    const groupKey = `${assignment.class_name}|${assignment.section_name}|${assignment.subject_name}|${assignment.id}`;
+    for (const studentUuid of assignmentRoster) {
+      const row = rowByStudent.get(studentUuid);
+      const level = clean(row?.effective_understanding_level ?? row?.understanding_level);
+      const isAbsent = !!row && isAbsentFeedback(level);
+      const isNotSubmitted = !row;
+      if (!isAbsent && !isNotSubmitted) continue;
+
+      const byGroup = days.get(date) ?? new Map<string, SchoolOverviewResponseSubjectGroup>();
+      const group = byGroup.get(groupKey) ?? {
+        assignmentUuid: String(assignment.id ?? ""),
+        className: clean(assignment.class_name),
+        sectionName: clean(assignment.section_name),
+        subjectName: clean(assignment.subject_name, "Subject"),
+        teacherNames: [teacherMap.get(String(assignment.teacher_uuid)) ?? "Teacher"],
+        students: [],
+        absentStudents: [],
+        notSubmittedStudents: [],
+      };
+      const ref = {
+        studentUuid,
+        studentName: names.get(studentUuid) ?? "Student",
+      };
+      if (isAbsent) {
+        if (!group.absentStudents.some(student => student.studentUuid === studentUuid)) {
+          group.absentStudents.push(ref);
+        }
+      } else if (!group.notSubmittedStudents.some(student => student.studentUuid === studentUuid)) {
+        group.notSubmittedStudents.push(ref);
+      }
       byGroup.set(groupKey, group);
       days.set(date, byGroup);
     }

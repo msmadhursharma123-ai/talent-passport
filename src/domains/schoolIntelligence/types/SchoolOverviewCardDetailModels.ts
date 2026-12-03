@@ -152,6 +152,11 @@ export interface SchoolOverviewResponseStudentRow {
   response: string;
 }
 
+export interface SchoolOverviewResponseStudentRef {
+  studentUuid: string;
+  studentName: string;
+}
+
 export interface SchoolOverviewResponseSubjectGroup {
   assignmentUuid: string;
   className: string;
@@ -159,6 +164,8 @@ export interface SchoolOverviewResponseSubjectGroup {
   subjectName: string;
   teacherNames: string[];
   students: SchoolOverviewResponseStudentRow[];
+  absentStudents: SchoolOverviewResponseStudentRef[];
+  notSubmittedStudents: SchoolOverviewResponseStudentRef[];
 }
 
 export interface SchoolOverviewResponseAssignmentDetail {

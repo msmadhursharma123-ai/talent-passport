@@ -429,6 +429,20 @@ function ResponsesDetail({
                       <span key={`${student.studentUuid}-${index}`}><b>{student.studentName}</b> — {student.response}</span>
                     ))}
                   </div>
+                  {group.absentStudents.length ? (
+                    <div className="school-overview-detail-response-audit absent">
+                      {group.absentStudents.map(student => (
+                        <span key={student.studentUuid}><b>{student.studentName}</b> — Absent</span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {group.notSubmittedStudents.length ? (
+                    <div className="school-overview-detail-response-audit not-submitted">
+                      {group.notSubmittedStudents.map(student => (
+                        <span key={student.studentUuid}><b>{student.studentName}</b> — Did not submit feedback</span>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </section>
@@ -679,6 +693,10 @@ const CSS = `
 .school-overview-detail-group-head span{color:#64748B;font-size:9.5px;font-weight:700}
 .school-overview-detail-response-students{display:grid;gap:4px;margin-top:6px}
 .school-overview-detail-response-students span{color:#475569;font-size:9.5px;line-height:1.45}
+.school-overview-detail-response-audit{display:grid;gap:4px;margin-top:6px}
+.school-overview-detail-response-audit span{font-size:9.5px;line-height:1.45}
+.school-overview-detail-response-audit.absent span{color:#CA8A04}
+.school-overview-detail-response-audit.not-submitted span{color:#DC2626}
 .school-overview-detail-topic-row{margin-top:6px;padding:8px;border:1px solid #E2E8F0;border-radius:8px;background:#FFF}
 .school-overview-detail-topic-row strong{display:block;color:#0F172A;font-size:10.5px;font-weight:950}
 .school-overview-detail-topic-row span{display:block;margin-top:3px;color:#64748B;font-size:9.5px;line-height:1.45;font-weight:700}
