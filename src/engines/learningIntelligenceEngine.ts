@@ -1,3 +1,12 @@
+import {
+    calculateStudentLearningHealthPercentage,
+    calculatePooledPercentage,
+    isLearningUnderstandingLevel,
+    COMPLETE_FEEDBACK_OPTION,
+    PARTIAL_FEEDBACK_OPTION,
+    DID_NOT_UNDERSTAND_FEEDBACK_OPTION,
+} from "../domains/learningAnalytics/canonical/LearningAnalyticsCanonicalService";
+
 export type LearningUnderstandingLevel =
     | "I completely understood."
     | "I partially understood."
@@ -48,23 +57,8 @@ export interface LearningIntelligenceProfile {
     consistencyScore: number;
     subjectUnderstanding: SubjectUnderstanding[];
     persistentChallenges: PersistentLearningChallenge[];
-}
-
-function percent(part: number, total: number): number {
-    if (total <= 0) return 0;
-    return Math.round((part / total) * 100);
-}
-
-function weightedUnderstandingScore(records: LearningFeedbackRecord[]): number {
-    if (records.length === 0) return 0;
-
-    const points = records.reduce((sum, record) => {
-        if (record.understanding_level === "I completely understood.") return sum + 1;
-        if (record.understanding_level === "I partially understood.") return sum + 0.5;
-        return sum;
-    }, 0);
-
-    return Math.round((points / records.length) * 100);
+    /** Present only when the Exam Preparation canonical doubt projection was attempted. */
+    canonicalAttentionStatus?: "available" | "unavailable";
 }
 
 function cleanConcept(value: string): string {
@@ -103,22 +97,29 @@ export function buildLearningIntelligence(
     records: LearningFeedbackRecord[],
     periodDays = 30
 ): LearningIntelligenceProfile {
-    const valid = records.filter(record =>
-        record.understanding_level === "I completely understood." ||
-        record.understanding_level === "I partially understood." ||
-        record.understanding_level === "I didn't understand."
+    // Normalize once before classification and counting. The canonical
+    // classifier intentionally trims values; using the untrimmed original
+    // string for category counts would otherwise admit a response into the
+    // denominator while omitting it from every numerator.
+    const normalizedRecords = (records ?? []).map(record => ({
+        ...record,
+        understanding_level: String(record.understanding_level ?? "").trim(),
+    }));
+
+    const valid = normalizedRecords.filter(record =>
+        isLearningUnderstandingLevel(record.understanding_level)
     );
 
     const fullyUnderstood = valid.filter(
-        record => record.understanding_level === "I completely understood."
+        record => record.understanding_level === COMPLETE_FEEDBACK_OPTION
     ).length;
 
     const partiallyUnderstood = valid.filter(
-        record => record.understanding_level === "I partially understood."
+        record => record.understanding_level === PARTIAL_FEEDBACK_OPTION
     ).length;
 
     const didntUnderstand = valid.filter(
-        record => record.understanding_level === "I didn't understand."
+        record => record.understanding_level === DID_NOT_UNDERSTAND_FEEDBACK_OPTION
     ).length;
 
     const subjectMap = new Map<string, LearningFeedbackRecord[]>();
@@ -134,15 +135,15 @@ export function buildLearningIntelligence(
         Array.from(subjectMap.entries())
             .map(([subject, subjectRecords]) => {
                 const subjectFully = subjectRecords.filter(
-                    x => x.understanding_level === "I completely understood."
+                    x => x.understanding_level === COMPLETE_FEEDBACK_OPTION
                 ).length;
 
                 const subjectPartially = subjectRecords.filter(
-                    x => x.understanding_level === "I partially understood."
+                    x => x.understanding_level === PARTIAL_FEEDBACK_OPTION
                 ).length;
 
                 const subjectDidnt = subjectRecords.filter(
-                    x => x.understanding_level === "I didn't understand."
+                    x => x.understanding_level === DID_NOT_UNDERSTAND_FEEDBACK_OPTION
                 ).length;
 
                 return {
@@ -151,10 +152,12 @@ export function buildLearningIntelligence(
                     fullyUnderstood: subjectFully,
                     partiallyUnderstood: subjectPartially,
                     didntUnderstand: subjectDidnt,
-                    fullyUnderstoodPercent: percent(subjectFully, subjectRecords.length),
-                    partiallyUnderstoodPercent: percent(subjectPartially, subjectRecords.length),
-                    didntUnderstandPercent: percent(subjectDidnt, subjectRecords.length),
-                    understandingScore: weightedUnderstandingScore(subjectRecords),
+                    fullyUnderstoodPercent: calculatePooledPercentage(subjectFully, subjectRecords.length),
+                    partiallyUnderstoodPercent: calculatePooledPercentage(subjectPartially, subjectRecords.length),
+                    didntUnderstandPercent: calculatePooledPercentage(subjectDidnt, subjectRecords.length),
+                    understandingScore: calculateStudentLearningHealthPercentage(
+                        subjectRecords.map(record => record.understanding_level)
+                    ),
                     challenges: buildSubjectChallenges(subjectRecords),
                 };
             })
@@ -196,14 +199,15 @@ export function buildLearningIntelligence(
             }))
             .sort((a, b) => b.signals - a.signals || a.concept.localeCompare(b.concept));
 
-    const understandingScore = weightedUnderstandingScore(valid);
+    const validLevels = valid.map(record => record.understanding_level);
+    const understandingScore =
+        calculateStudentLearningHealthPercentage(validLevels);
 
     const consistencyScore =
-        valid.length === 0
-            ? 0
-            : Math.round(
-                ((fullyUnderstood + partiallyUnderstood) / valid.length) * 100
-            );
+        calculatePooledPercentage(
+            fullyUnderstood + partiallyUnderstood,
+            valid.length
+        );
 
     return {
         periodDays,
@@ -211,9 +215,9 @@ export function buildLearningIntelligence(
         fullyUnderstood,
         partiallyUnderstood,
         didntUnderstand,
-        fullyUnderstoodPercent: percent(fullyUnderstood, valid.length),
-        partiallyUnderstoodPercent: percent(partiallyUnderstood, valid.length),
-        didntUnderstandPercent: percent(didntUnderstand, valid.length),
+        fullyUnderstoodPercent: calculatePooledPercentage(fullyUnderstood, valid.length),
+        partiallyUnderstoodPercent: calculatePooledPercentage(partiallyUnderstood, valid.length),
+        didntUnderstandPercent: calculatePooledPercentage(didntUnderstand, valid.length),
         understandingScore,
         consistencyScore,
         subjectUnderstanding,

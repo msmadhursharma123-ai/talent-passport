@@ -1,5 +1,6 @@
 import React, {
     useEffect,
+    useRef,
     useState
 } from "react";
 
@@ -96,7 +97,21 @@ export default function TalentPassport({
     const studentName =
         identity.studentName ?? "";
 
-    const { academicYear, isHistorical, years, selectAcademicYear } = useAcademicYearContext();
+    const { academicYear, isHistorical, loading: academicYearLoading, years, selectAcademicYear } = useAcademicYearContext();
+    const academicYearContextRef = useRef({
+        id: academicYear?.id ?? null,
+        isHistorical,
+        isCurrent: academicYear?.isCurrent ?? false,
+    });
+    academicYearContextRef.current = {
+        id: academicYear?.id ?? null,
+        isHistorical,
+        isCurrent: academicYear?.isCurrent ?? false,
+    };
+    // One request generation owns both initial page loads and explicit Live
+    // refreshes. A result may publish only while its academic-year context
+    // and generation are still current.
+    const learningLoadGenerationRef = useRef(0);
 
 
     /* ==========================================
@@ -120,107 +135,144 @@ export default function TalentPassport({
     };
 
     async function loadLiveLearningIntelligence() {
+        const targetAcademicYearId = academicYear?.id ?? null;
+        if (isHistorical || !academicYear?.isCurrent || !targetAcademicYearId) return;
+
+        const requestGeneration = ++learningLoadGenerationRef.current;
+        const requestIsCurrent = () => {
+            const latestContext = academicYearContextRef.current;
+            return (
+                learningLoadGenerationRef.current === requestGeneration &&
+                !latestContext.isHistorical &&
+                latestContext.isCurrent &&
+                latestContext.id === targetAcademicYearId
+            );
+        };
+
         try {
-            const live =
-                await getStudentLearningIntelligenceWithLiveLayer(30);
+            const live = await getStudentLearningIntelligenceWithLiveLayer(30, { forceRefresh: true });
+            if (!requestIsCurrent()) return;
+
+            // Rebuild the ViewModel with this exact refreshed profile. This
+            // updates Personal Growth Action Plan without starting a second
+            // Live synchronization/read from inside the ViewModel.
+            const model = await getPassportViewModel(live);
+            if (!requestIsCurrent()) return;
 
             setLiveLearningIntelligence(live);
+            setPassportModel(model);
         } catch (error) {
-            console.error(
-                "LIVE CLASSROOM LEARNING INTELLIGENCE LOAD FAILED",
-                error
-            );
+            if (requestIsCurrent()) {
+                console.error(
+                    "LIVE CLASSROOM LEARNING INTELLIGENCE LOAD FAILED",
+                    error
+                );
+            }
         }
     }
 
     useEffect(() => {
+        let active = true;
+        const requestGeneration = ++learningLoadGenerationRef.current;
+        const targetAcademicYearId = academicYear?.id ?? null;
+        const requestIsCurrent = () => {
+            const latestContext = academicYearContextRef.current;
+            return (
+                active &&
+                learningLoadGenerationRef.current === requestGeneration &&
+                latestContext.id === targetAcademicYearId &&
+                latestContext.isHistorical === isHistorical &&
+                latestContext.isCurrent === (academicYear?.isCurrent ?? false)
+            );
+        };
+
+        // The provider resolves the selected academic year asynchronously.
+        // Do not start a Live synchronization against an unknown year and then
+        // start it again when the provider publishes the current-year context.
+        if (academicYearLoading) {
+            setLoading(true);
+            return () => {
+                active = false;
+                learningLoadGenerationRef.current += 1;
+            };
+        }
 
         async function loadPassportModel() {
-
             try {
-
                 setLoading(true);
 
                 if (isHistorical && academicYear) {
                     const snapshot = await getStudentAcademicYearSnapshot(academicYear.id);
+                    if (!requestIsCurrent()) return;
                     const historicalModel = snapshot?.passport_view_model as PassportViewModel | null | undefined;
                     setPassportModel(historicalModel ?? null);
                     setLiveLearningIntelligence(null);
                     return;
                 }
 
-                const [
-                    modelResult,
-                    liveLearningResult
-                ] = await Promise.allSettled([
-                    getPassportViewModel(),
-                    getStudentLearningIntelligenceWithLiveLayer(30)
+                // If the academic-year feature is unavailable or no context
+                // could be resolved, preserve the original base-only Passport
+                // load. Live reconciliation is reserved for a confirmed
+                // current academic year.
+                if (!academicYear || !academicYear.isCurrent) {
+                    const model = await getPassportViewModel();
+                    if (!requestIsCurrent()) return;
+                    setPassportModel(model);
+                    setLiveLearningIntelligence(null);
+                    return;
+                }
+
+                // Start one Live learning pipeline and pass the same promise
+                // into the ViewModel. The ViewModel may spend time loading the
+                // growth foundation before it reaches its learning input; it
+                // must still consume this exact result rather than starting a
+                // second sync/read after the first request has settled.
+                const liveLearningPromise =
+                    getStudentLearningIntelligenceWithLiveLayer(30);
+                const [modelResult, liveLearningResult] = await Promise.allSettled([
+                    getPassportViewModel(liveLearningPromise),
+                    liveLearningPromise
                 ]);
 
-                if (
-                    modelResult.status === "fulfilled"
-                ) {
-                    const model =
-                        modelResult.value;
+                if (!requestIsCurrent()) return;
 
-                    console.log("====================================");
-                    console.log("MODEL RECEIVED BY PAGE");
-                    console.log(model);
-                    console.log("====================================");
-
+                if (modelResult.status === "fulfilled") {
+                    const model = modelResult.value;
                     setPassportModel(model);
 
-                    // Once the target year is current, retain the complete
-                    // existing Passport ViewModel as that year's historical chapter.
-                    if (academicYear?.isCurrent && model) {
+                    // Preserve the baseline's existing initial snapshot capture.
+                    // Do not add refresh-time snapshot writes: V3's broader
+                    // capture behavior was part of its stale-write failure.
+                    if (academicYear?.isCurrent && academicYear?.id && model) {
                         void captureStudentAcademicYearSnapshot(studentId, academicYear.id, model).catch((error) => {
                             console.error("CURRENT ACADEMIC YEAR PASSPORT SNAPSHOT CAPTURE FAILED", error);
                         });
                     }
                 } else {
-                    console.error(
-                        "Passport ViewModel",
-                        modelResult.reason
-                    );
-
+                    console.error("Passport ViewModel", modelResult.reason);
                     setPassportModel(null);
                 }
 
-                if (
-                    liveLearningResult.status === "fulfilled"
-                ) {
-                    setLiveLearningIntelligence(
-                        liveLearningResult.value
-                    );
+                if (liveLearningResult.status === "fulfilled") {
+                    setLiveLearningIntelligence(liveLearningResult.value);
                 } else {
-                    console.error(
-                        "LIVE CLASSROOM LEARNING INTELLIGENCE",
-                        liveLearningResult.reason
-                    );
+                    console.error("LIVE CLASSROOM LEARNING INTELLIGENCE", liveLearningResult.reason);
                 }
-
-            }
-
-            catch (error) {
-
-                console.error(
-                    "Passport ViewModel",
-                    error
-                );
-
+            } catch (error) {
+                if (!requestIsCurrent()) return;
+                console.error("Passport ViewModel", error);
                 setPassportModel(null);
-
+            } finally {
+                if (requestIsCurrent()) setLoading(false);
             }
-
-            finally {
-                setLoading(false);
-            }
-
         }
 
-        loadPassportModel();
-
-    }, [academicYear?.id, isHistorical]);
+        void loadPassportModel();
+        return () => {
+            active = false;
+            learningLoadGenerationRef.current += 1;
+        };
+    }, [academicYear?.id, academicYear?.isCurrent, academicYearLoading, isHistorical]);
 
     useEffect(() => {
         if (!liveGateManagedByStudentPortal) return;
@@ -240,7 +292,7 @@ export default function TalentPassport({
                 handleLiveReconciliationSubmitted
             );
         };
-    }, [liveGateManagedByStudentPortal]);
+    }, [liveGateManagedByStudentPortal, academicYear?.id, academicYear?.isCurrent, isHistorical]);
 
     /* ==========================================
        ViewModel Data
@@ -299,11 +351,21 @@ export default function TalentPassport({
         passportModel?.learningIntelligence ??
         null;
 
+    const canonicalAttentionUnavailable =
+        learningIntelligence?.canonicalAttentionStatus === "unavailable";
+
+    // Historical snapshots and base-only profiles intentionally do not run the
+    // current Exam Canonical attention query. Undefined is therefore a distinct
+    // "not requested" state, not a failed query and not a verified empty result.
+    const canonicalAttentionNotRequested =
+        Boolean(learningIntelligence) &&
+        learningIntelligence?.canonicalAttentionStatus === undefined;
+
     const hasLiveLearningAttention =
+        learningIntelligence?.canonicalAttentionStatus === "available" &&
         Boolean(
-            learningIntelligence?.subjectUnderstanding?.some(
-                subject =>
-                    subject.challenges.length > 0
+            learningIntelligence.subjectUnderstanding?.some(
+                subject => subject.challenges.length > 0
             )
         );
 
@@ -391,7 +453,11 @@ export default function TalentPassport({
             { subject: string; challenges: Array<{ concept: string; signals: number }> }
         >();
 
-        for (const subject of learningIntelligence?.subjectUnderstanding ?? []) {
+        for (const subject of (
+            learningIntelligence?.canonicalAttentionStatus === "available"
+                ? learningIntelligence.subjectUnderstanding
+                : []
+        )) {
             const displaySubject = String(subject.subject ?? "Other").trim() || "Other";
             const normalizedSubject = displaySubject.toLowerCase().replace(/\s+/g, " " );
 
@@ -1260,6 +1326,11 @@ export default function TalentPassport({
                             <p className="text-[11px] font-bold text-slate-500">
                                 Learning intelligence will appear after classroom feedback is submitted.
                             </p>
+                            {canonicalAttentionUnavailable && (
+                                <p role="status" className="mt-1 text-[10px] font-semibold text-amber-700">
+                                    Current unresolved concepts could not be verified. Please try again later.
+                                </p>
+                            )}
                         </div>
                     ) : (
                         <>
@@ -1390,7 +1461,31 @@ export default function TalentPassport({
                                                     </tr>
                                                 ))}
 
-                                                {groupedAttentionRows.length === 0 && (
+                                                {canonicalAttentionUnavailable && (
+                                                    <tr>
+                                                        <td
+                                                            colSpan={3}
+                                                            role="status"
+                                                            className="px-2 py-2 text-center text-[8px] font-bold text-amber-700"
+                                                        >
+                                                            Current unresolved concepts could not be verified. Please try again later.
+                                                        </td>
+                                                    </tr>
+                                                )}
+
+                                                {canonicalAttentionNotRequested && (
+                                                    <tr>
+                                                        <td
+                                                            colSpan={3}
+                                                            role="status"
+                                                            className="px-2 py-2 text-center text-[8px] font-bold text-slate-500"
+                                                        >
+                                                            Live unresolved concepts are not included in this snapshot.
+                                                        </td>
+                                                    </tr>
+                                                )}
+
+                                                {learningIntelligence?.canonicalAttentionStatus === "available" && groupedAttentionRows.length === 0 && (
                                                     <tr>
                                                         <td
                                                             colSpan={3}

@@ -160,8 +160,9 @@ function confidenceFromProfile(
     return "Low";
 }
 
-export async function getPassportViewModel():
-Promise<PassportViewModel | null> {
+export async function getPassportViewModel(
+    learningSnapshot?: LearningIntelligenceProfile | Promise<LearningIntelligenceProfile> | null,
+): Promise<PassportViewModel | null> {
 
     try {
 
@@ -484,7 +485,11 @@ Promise<PassportViewModel | null> {
 
             getStudentGrowthIntelligence(),
 
-            getStudentLearningIntelligence(30)
+            learningSnapshot != null
+                ? Promise.resolve(learningSnapshot).catch(() =>
+                    getStudentLearningIntelligence(30)
+                )
+                : getStudentLearningIntelligence(30)
         ]);
 
         const benchmarks =
