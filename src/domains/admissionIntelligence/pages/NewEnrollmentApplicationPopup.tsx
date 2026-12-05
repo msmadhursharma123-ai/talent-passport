@@ -4,11 +4,12 @@ import ApplicantProfileForm from "../components/ApplicantProfileForm";
 import AdmissionQuestionnaireWizard from "../components/AdmissionQuestionnaireWizard";
 import ApplicantDNAReport from "../components/ApplicantDNAReport";
 import ApplicationHistory from "../components/ApplicationHistory";
+import SchoolParentsTeacherMeetingPage from "../../parentTeacherMeeting/pages/SchoolParentsTeacherMeetingPage";
 import { buildApplicantDNAReport } from "../engines/ApplicantDNAEngine";
 import { createAdmissionApplication } from "../repository/AdmissionApplicationRepository";
 import type { AdmissionApplicantInput, AdmissionAnswers, AdmissionHistoryRow, AdmissionReportSnapshot } from "../models/AdmissionModels";
 
-type Tab = "dna" | "history";
+type Tab = "dna" | "ptm" | "history";
 type DNAStage = "profile" | "questionnaire" | "report";
 
 function createSubmissionKey(): string {
@@ -127,6 +128,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
       </header>
       <nav className="admission-tabs" aria-label="Enrollment application sections">
         <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy} onClick={()=>{setTab("dna");setHistoryReport(null);}}>New User DNA</button>
+        <button type="button" className={tab==="ptm"?"is-active":""} aria-selected={tab==="ptm"} disabled={busy} onClick={()=>{setTab("ptm");setHistoryReport(null);}}>Parent Teacher Meeting</button>
         <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy} onClick={()=>{setTab("history");setHistoryReport(null);}}>Application History</button>
       </nav>
       <main className="admission-modal-content">
@@ -148,6 +150,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
             <ApplicantDNAReport report={report} studentName={applicant.studentName} admissionClass={applicant.admissionClass}/>
           </>}
         </section>
+        {tab==="ptm" && <SchoolParentsTeacherMeetingPage />}
         <ApplicationHistory
           visible={tab==="history" && !historyReport}
           refreshToken={refreshToken}
