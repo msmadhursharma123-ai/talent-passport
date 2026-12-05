@@ -137,3 +137,28 @@
 
 @media(max-width:1024px){.school-overview-table-detail-overlay{padding:10px}.school-overview-table-detail-modal{width:min(820px,100%);max-height:92vh;border-radius:18px}.school-overview-table-detail-head{padding:17px 19px 13px}.school-overview-table-detail-head h3{font-size:23px}.school-overview-table-detail-body{padding:11px}.school-overview-table-detail-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.school-overview-table-detail-parameter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.school-overview-table-detail-student-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.so-table-detail-row td:first-child:after{display:none}.school-overview-table-detail-overlay{padding:5px}.school-overview-table-detail-modal{width:100%;max-width:none;max-height:95vh;border-radius:14px}.school-overview-table-detail-head{padding:12px 13px 10px}.school-overview-table-detail-kicker{font-size:8px}.school-overview-table-detail-head h3{font-size:20px}.school-overview-table-detail-head p{font-size:9.5px}.school-overview-table-detail-close{width:32px;height:32px;font-size:21px}.school-overview-table-detail-body{padding:8px}.school-overview-table-detail-intro,.school-overview-table-detail-section{padding:10px}.school-overview-table-detail-selector{display:grid;grid-template-columns:1fr;gap:6px;padding:9px 10px}.school-overview-table-detail-selector select{width:100%;min-height:40px}.school-overview-table-detail-section-head h4{font-size:12px}.school-overview-table-detail-section-head span{font-size:8.5px}.school-overview-table-detail-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.school-overview-table-detail-parameter-grid{grid-template-columns:1fr}.school-overview-table-detail-overall-banner{grid-template-columns:1fr;gap:6px}.school-overview-table-detail-student-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.school-overview-table-detail-daily-row{grid-template-columns:1fr;gap:5px}.school-overview-table-detail-daily-value{align-items:flex-start;display:block}.school-overview-table-detail-daily-value span{display:block;margin-top:3px;text-align:left}.school-overview-table-detail-topic>div{display:block}.school-overview-table-detail-topic span{display:block;margin-top:3px}.school-overview-table-detail-help,.school-overview-table-detail-intro p,.school-overview-table-detail-parameter p{font-size:8.8px}}
+
+
+/* School Overview table expansion: compact desktop columns with safe horizontal overflow on constrained viewports. */
+.school-table{min-width:1420px;table-layout:auto;font-variant-numeric:tabular-nums}
+.school-table th,.school-table td{white-space:nowrap;padding:11px 9px}
+.school-table th{font-size:9px;letter-spacing:.025em}
+.school-table td{font-size:11px}
+.so-metric.so-didnt-understand{color:#F04452;font-weight:900}
+.so-metric.so-doubts-raised{color:#D99A00;font-weight:900}
+.so-metric.so-doubts-resolved{color:#16A34A;font-weight:900}
+.so-metric.so-active-doubts{color:#E11D48;font-weight:900}
+.school-overview-chapter-section{margin-top:12px}
+.school-overview-chapter-table-scroll{width:100%;overflow-x:auto;border:1px solid #e2e8f0;border-radius:11px;-webkit-overflow-scrolling:touch}
+.school-overview-chapter-table{width:100%;min-width:720px;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums}
+.school-overview-chapter-table th{padding:11px 12px;background:#0b1f3a;color:#fff;text-align:left;font-size:9px;letter-spacing:.035em;white-space:nowrap}
+.school-overview-chapter-table td{padding:12px;border-top:1px solid #e7edf4;color:#263a56;white-space:nowrap}
+.school-overview-chapter-table tbody tr:first-child td{border-top:0}
+.school-overview-chapter-table td:first-child{min-width:180px;white-space:normal;font-weight:800}
+.school-overview-chapter-understanding{color:#16A34A;font-weight:900}
+.school-overview-chapter-difficulty,.school-overview-chapter-recovery{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;font-size:9px;font-weight:900}
+.school-overview-chapter-difficulty.is-low,.school-overview-chapter-recovery.is-improving{background:#ecfdf3;color:#15803d}
+.school-overview-chapter-difficulty.is-medium,.school-overview-chapter-recovery.is-attention{background:#fff7ed;color:#c2410c}
+.school-overview-chapter-difficulty.is-high,.school-overview-chapter-recovery.is-critical{background:#fff1f2;color:#be123c}
+@media(max-width:1024px){.school-table{min-width:1420px}.school-overview-chapter-table{min-width:720px}}
+@media(max-width:600px){.school-table{min-width:1420px}.school-table th,.school-table td{padding:10px 8px}.school-overview-chapter-table{min-width:720px}.school-overview-chapter-table th,.school-overview-chapter-table td{padding:10px 9px}.school-overview-chapter-section{padding:10px}}

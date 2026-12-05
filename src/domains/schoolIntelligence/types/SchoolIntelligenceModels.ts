@@ -29,6 +29,7 @@ export interface SchoolClassroomHealthRow {
   teacherName: string;
   totalStudents: number;
   topicsTaught: number;
+  subtopicsTaught: number;
   responses: number;
   responseRate: number;
   completelyUnderstood: number;
@@ -36,6 +37,7 @@ export interface SchoolClassroomHealthRow {
   didntUnderstand: number;
   understandingRate: number;
   partialUnderstandingRate: number;
+  didntUnderstandRate: number;
   doubtRate: number;
   doubtsAsked: number;
   doubtsResolved: number;

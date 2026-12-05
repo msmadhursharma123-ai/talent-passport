@@ -18,6 +18,7 @@ import SchoolMorningBrief from "../components/SchoolMorningBrief";
 import SchoolOverviewCardDetailPopup from "../components/SchoolOverviewCardDetailPopup";
 import SchoolOverviewTableRowDetailPopup from "../components/SchoolOverviewTableRowDetailPopup";
 import { buildSchoolOverviewTableRowDetail } from "../analytics/SchoolOverviewTableRowDetailEngine";
+import { getSupabaseClient } from "../../../supabaseClient";
 import { getSchoolOverviewCardDetailRawData } from "../repository/SchoolOverviewCardDetailRepository";
 import { buildSchoolOverviewCardDetail } from "../analytics/SchoolOverviewCardDetailEngine";
 import type { SchoolOverviewCardDetailSnapshot, SchoolOverviewCardKey } from "../types/SchoolOverviewCardDetailModels";
@@ -90,6 +91,9 @@ export default function SchoolOverviewPage() {
   const [tableDetailLoading, setTableDetailLoading] = useState(false);
   const [tableDetailError, setTableDetailError] = useState("");
   const tableDetailRequestRef = useRef(0);
+  const tableDetailAssignmentUuidRef = useRef<string | null>(null);
+  const refreshRequestRef = useRef(0);
+  const [liveRefreshTick, setLiveRefreshTick] = useState(0);
 
   const [classMenuOpen, setClassMenuOpen] = useState(false);
   const classMenuRef = useRef<HTMLDivElement | null>(null);
@@ -114,6 +118,14 @@ export default function SchoolOverviewPage() {
     // an old snapshot from remaining visible while the date controls are being
     // edited or while a new period is not yet valid enough to load.
     tableDetailRequestRef.current += 1;
+    // Clear the active period immediately. This prevents a live event from
+    // refreshing with the previous period while the next range is loading or
+    // while custom dates are incomplete/invalid.
+    setSelectedPeriod(null);
+    // Invalidate any in-flight live refresh before a new date-range load starts.
+    // Otherwise an older refresh can publish a snapshot for the previous period.
+    refreshRequestRef.current += 1;
+    tableDetailAssignmentUuidRef.current = null;
     setTableDetailAssignmentUuid(null);
     setTableDetailSnapshot(null);
     setTableDetailRaw(null);
@@ -180,6 +192,87 @@ export default function SchoolOverviewPage() {
       tableDetailRequestRef.current += 1;
     };
   }, [range, customStart, customEnd]);
+
+  // Keep School Overview eventually fresh while preserving the page's paired
+  // snapshot/raw-evidence contract. Realtime is the fast path; bounded polling
+  // is the fallback for disabled publications, dropped events and reconnects.
+  useEffect(() => {
+    const schoolUuid = data?.schoolUuid;
+    if (!schoolUuid) return;
+    const supabase = getSupabaseClient() as any;
+    let active = true;
+    let debounce: number | undefined;
+    const requestRefresh = () => {
+      if (debounce !== undefined) window.clearTimeout(debounce);
+      debounce = window.setTimeout(() => {
+        if (active) setLiveRefreshTick(value => value + 1);
+      }, 1200);
+    };
+    const channel = supabase?.channel?.(`school-overview-live-${schoolUuid}`);
+    if (channel?.on) {
+      channel
+        .on("postgres_changes", { event: "*", schema: "public", table: "student_daily_feedback", filter: `school_uuid=eq.${schoolUuid}` }, requestRefresh)
+        // These tables are assignment-scoped in the repository query. Their
+        // payload is intentionally ignored; the normal RLS-scoped loader
+        // fetches authoritative rows for the authenticated school.
+        .on("postgres_changes", { event: "*", schema: "public", table: "teacher_daily_logs" }, requestRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "pending_teacher_doubts" }, requestRefresh)
+        .subscribe();
+    }
+    const poll = window.setInterval(requestRefresh, 30000);
+    return () => {
+      active = false;
+      if (debounce !== undefined) window.clearTimeout(debounce);
+      window.clearInterval(poll);
+      if (channel && supabase?.removeChannel) void supabase.removeChannel(channel);
+    };
+  }, [data?.schoolUuid]);
+
+  // A refresh always reloads the table snapshot and its matching raw evidence
+  // together. A monotonically increasing request token prevents an older
+  // network response from overwriting a newer event-triggered refresh.
+  useEffect(() => {
+    // Do not start a live refresh while a new date-range snapshot is loading.
+    // A Realtime event during that transition must not fetch/publish the prior period.
+    if (loading || liveRefreshTick === 0 || !selectedPeriod) return;
+    let cancelled = false;
+    const requestId = ++refreshRequestRef.current;
+    const reload = async () => {
+      try {
+        const loaded = range === "custom"
+          ? await loadSchoolIntelligenceWithDetailRaw(undefined, selectedPeriod.startDate, selectedPeriod.endDate, { forceRefresh: true })
+          : await loadSchoolIntelligenceWithDetailRaw(Number(range) as 30 | 60 | 90, undefined, undefined, { forceRefresh: true });
+        if (cancelled || requestId !== refreshRequestRef.current) return;
+        setData(loaded.snapshot);
+        setTableDetailRaw(loaded.detailRaw);
+        // Resolve popup ownership only after the request completes. The admin
+        // may have switched rows or closed the popup while the fetch was in flight.
+        const currentAssignmentUuid = tableDetailAssignmentUuidRef.current;
+        if (currentAssignmentUuid) {
+          const rowTotal = loaded.snapshot.classrooms.find(
+            row => row.assignmentUuid === currentAssignmentUuid,
+          )?.totalStudents ?? 0;
+          const next = buildSchoolOverviewTableRowDetail(
+            loaded.detailRaw,
+            currentAssignmentUuid,
+            selectedPeriod,
+            rowTotal,
+          );
+          if (
+            !cancelled &&
+            requestId === refreshRequestRef.current &&
+            tableDetailAssignmentUuidRef.current === currentAssignmentUuid
+          ) setTableDetailSnapshot(next);
+        }
+      } catch (refreshError) {
+        // Keep the last known-good paired snapshot visible on transient failure.
+        // The next Realtime event or polling cycle retries without blanking UI.
+        console.warn("School Overview live refresh failed; retaining last valid snapshot.", refreshError);
+      }
+    };
+    void reload();
+    return () => { cancelled = true; };
+  }, [liveRefreshTick, selectedPeriod, range, loading]);
 
   const classOptions = useMemo(() => {
     if (!data) return [];
@@ -281,6 +374,7 @@ export default function SchoolOverviewPage() {
         // student observations here because the subject-level rows are already
         // the authoritative metrics displayed immediately above.
         averageTopics: average(rows.map(row => row.topicsTaught)),
+        averageSubtopics: average(rows.map(row => row.subtopicsTaught)),
         totalStudents: rows[0].totalStudents,
         averageClassHealthPercentage: average(
           rows.map(row => row.classHealthPercentage),
@@ -293,6 +387,9 @@ export default function SchoolOverviewPage() {
         ),
         averagePartialUnderstandingRate: average(
           rows.map(row => row.partialUnderstandingRate),
+        ),
+        averageDidntUnderstandRate: average(
+          rows.map(row => row.didntUnderstandRate),
         ),
         averageDoubtRate: average(
           rows.map(row => row.doubtRate),
@@ -329,6 +426,7 @@ export default function SchoolOverviewPage() {
 
   function invalidateTableRowDetail() {
     tableDetailRequestRef.current += 1;
+    tableDetailAssignmentUuidRef.current = null;
     setTableDetailAssignmentUuid(null);
     setTableDetailSnapshot(null);
     setTableDetailRaw(null);
@@ -339,6 +437,7 @@ export default function SchoolOverviewPage() {
   async function openTableRowDetail(assignmentUuid: string, tableRowTotalStudents: number) {
     if (!selectedPeriod) return;
     const requestId = ++tableDetailRequestRef.current;
+    tableDetailAssignmentUuidRef.current = assignmentUuid;
     setTableDetailAssignmentUuid(assignmentUuid);
     setTableDetailSnapshot(null);
     setTableDetailError("");
@@ -1120,8 +1219,9 @@ export default function SchoolOverviewPage() {
                   <th>Classroom</th>
                   <th>Subject</th>
                   <th>Teacher</th>
-                  <th>Total Topics Taught</th>
-                  <th>Total Students</th>
+                  <th>Subtopics</th>
+                  <th>Topics</th>
+                  <th>Students</th>
                   <th>
                     <button
                       className="so-sort-button"
@@ -1144,6 +1244,7 @@ export default function SchoolOverviewPage() {
                       </span>
                     </button>
                   </th>
+                  <th>Didn't Understand %</th>
                   <th>
                     <button
                       className="so-sort-button"
@@ -1155,6 +1256,9 @@ export default function SchoolOverviewPage() {
                       </span>
                     </button>
                   </th>
+                  <th>Doubts Raised</th>
+                  <th>Doubts Resolved</th>
+                  <th>Active Doubts</th>
                   <th>
                     <button
                       className="so-sort-button"
@@ -1207,12 +1311,17 @@ export default function SchoolOverviewPage() {
                             <td><b>{row.classroom}</b></td>
                             <td>{row.subjectName}</td>
                             <td>{row.teacherName}</td>
+                            <td>{row.subtopicsTaught}</td>
                             <td>{row.topicsTaught}</td>
-                                                        <td>{row.totalStudents}</td>
+                            <td>{row.totalStudents}</td>
                             <td><span className="so-metric so-response">{row.responseRate}%</span></td>
                                                         <td><span className="so-metric so-understanding">{row.understandingRate}%</span></td>
-                                                        <td><span className="so-metric so-partial">{row.partialUnderstandingRate}%</span></td>
-                                                        <td><span className="so-metric so-doubt">{data.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</span></td>
+                            <td><span className="so-metric so-didnt-understand">{row.didntUnderstandRate}%</span></td>
+                            <td><span className="so-metric so-partial">{row.partialUnderstandingRate}%</span></td>
+                            <td><span className="so-metric so-doubts-raised">{data.doubtsLoadFailed ? "Unavailable" : row.doubtsAsked}</span></td>
+                            <td><span className="so-metric so-doubts-resolved">{data.doubtsLoadFailed ? "Unavailable" : row.doubtsResolved}</span></td>
+                            <td><span className="so-metric so-active-doubts">{data.doubtsLoadFailed ? "Unavailable" : Math.max(0, row.doubtsAsked - row.doubtsResolved)}</span></td>
+                            <td><span className="so-metric so-doubt">{data.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</span></td>
                             <td><span className="so-metric so-closure">{data.doubtsLoadFailed ? "Unavailable" : `${row.doubtClosureRate}%`}</span></td>
                             <td><span className="so-metric so-understanding">{row.classHealthPercentage}%</span></td>
                           </tr>
@@ -1227,11 +1336,16 @@ export default function SchoolOverviewPage() {
                           </td>
                           <td>All Subjects</td>
                           <td>—</td>
+                          <td>{group.averageSubtopics}</td>
                           <td>{group.averageTopics}</td>
                           <td>{group.totalStudents}</td>
                           <td><span className="so-metric so-response">{group.averageResponseRate}%</span></td>
                           <td><span className="so-metric so-understanding">{group.averageUnderstandingRate}%</span></td>
+                          <td><span className="so-metric so-didnt-understand">{group.averageDidntUnderstandRate}%</span></td>
                           <td><span className="so-metric so-partial">{group.averagePartialUnderstandingRate}%</span></td>
+                          <td><span className="so-metric so-doubts-raised">{data.doubtsLoadFailed ? "Unavailable" : Math.round(group.rows.reduce((sum, row) => sum + row.doubtsAsked, 0) / group.rows.length)}</span></td>
+                          <td><span className="so-metric so-doubts-resolved">{data.doubtsLoadFailed ? "Unavailable" : Math.round(group.rows.reduce((sum, row) => sum + row.doubtsResolved, 0) / group.rows.length)}</span></td>
+                          <td><span className="so-metric so-active-doubts">{data.doubtsLoadFailed ? "Unavailable" : Math.round(group.rows.reduce((sum, row) => sum + Math.max(0, row.doubtsAsked - row.doubtsResolved), 0) / group.rows.length)}</span></td>
                           <td><span className="so-doubt">{data.doubtsLoadFailed ? "Unavailable" : `${group.averageDoubtRate}%`}</span></td>
                            <td><span className="so-metric so-closure">{data.doubtsLoadFailed ? "Unavailable" : `${group.averageDoubtClosureRate}%`}</span></td>
                            <td><span className="so-metric so-understanding">{group.averageClassHealthPercentage}%</span></td>
@@ -1239,7 +1353,7 @@ export default function SchoolOverviewPage() {
 
                         {groupIndex < groupedVisibleRows.length - 1 && (
                           <tr className="so-class-spacer-row" aria-hidden="true">
-                            <td colSpan={11} />
+                            <td colSpan={16} />
                           </tr>
                         )}
                       </Fragment>
@@ -1262,13 +1376,18 @@ export default function SchoolOverviewPage() {
                         <td><b>{row.classroom}</b></td>
                         <td>{row.subjectName}</td>
                         <td>{row.teacherName}</td>
+                        <td>{row.subtopicsTaught}</td>
                         <td>{row.topicsTaught}</td>
-                                                    <td>{row.totalStudents}</td>
+                        <td>{row.totalStudents}</td>
                             <td><span className="so-metric so-response">{row.responseRate}%</span></td>
                                                     <td><span className="so-metric so-understanding">{row.understandingRate}%</span></td>
-                                                    <td><span className="so-metric so-partial">{row.partialUnderstandingRate}%</span></td>
-                                                    <td><span className="so-metric so-doubt">{data.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</span></td>
-                            <td><span className="so-metric so-closure">{data.doubtsLoadFailed ? "Unavailable" : `${row.doubtClosureRate}%`}</span></td>
+                        <td><span className="so-metric so-didnt-understand">{row.didntUnderstandRate}%</span></td>
+                        <td><span className="so-metric so-partial">{row.partialUnderstandingRate}%</span></td>
+                        <td><span className="so-metric so-doubts-raised">{data.doubtsLoadFailed ? "Unavailable" : row.doubtsAsked}</span></td>
+                        <td><span className="so-metric so-doubts-resolved">{data.doubtsLoadFailed ? "Unavailable" : row.doubtsResolved}</span></td>
+                        <td><span className="so-metric so-active-doubts">{data.doubtsLoadFailed ? "Unavailable" : Math.max(0, row.doubtsAsked - row.doubtsResolved)}</span></td>
+                        <td><span className="so-metric so-doubt">{data.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</span></td>
+                        <td><span className="so-metric so-closure">{data.doubtsLoadFailed ? "Unavailable" : `${row.doubtClosureRate}%`}</span></td>
                             <td><span className="so-metric so-understanding">{row.classHealthPercentage}%</span></td>
                       </tr>
                     ))}
@@ -1315,6 +1434,7 @@ export default function SchoolOverviewPage() {
           error={tableDetailError}
           onClose={() => {
             tableDetailRequestRef.current += 1;
+            tableDetailAssignmentUuidRef.current = null;
             setTableDetailAssignmentUuid(null);
             setTableDetailSnapshot(null);
             setTableDetailError("");

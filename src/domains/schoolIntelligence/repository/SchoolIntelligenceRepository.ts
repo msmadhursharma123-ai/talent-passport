@@ -109,6 +109,7 @@ export async function getSchoolIntelligenceRawData(
     .select(`
       id,
       teacher_assignment_uuid,
+      chapter_name,
       topic_name,
       concepts_covered,
       page_from,

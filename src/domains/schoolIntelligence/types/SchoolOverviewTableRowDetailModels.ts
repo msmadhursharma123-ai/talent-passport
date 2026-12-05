@@ -63,6 +63,17 @@ export interface SchoolOverviewTableRowDetailStudent {
   doubtClosureRate: number;
 }
 
+
+export interface SchoolOverviewTableRowDetailChapter {
+  chapterName: string;
+  topicsTaught: number;
+  subtopicsTaught: number;
+  understandingRate: number;
+  difficulty: "Low" | "Medium" | "High";
+  doubts: number;
+  recovery: "Improving" | "Attention" | "Critical";
+}
+
 export interface SchoolOverviewTableRowDetailSnapshot {
   period: SchoolOverviewTableRowDetailPeriod;
   assignmentUuid: string;
@@ -74,6 +85,8 @@ export interface SchoolOverviewTableRowDetailSnapshot {
   overall: SchoolOverviewTableRowDetailMetricSummary;
   tableRowTotalStudents: number;
   topics: SchoolOverviewTableRowDetailTopicLog[];
+  chapters: SchoolOverviewTableRowDetailChapter[];
+  unassignedChapterDoubts: number;
   students: SchoolOverviewTableRowDetailStudent[];
   days: SchoolOverviewTableRowDetailDay[];
   doubtsUnavailable: boolean;

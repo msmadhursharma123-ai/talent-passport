@@ -265,6 +265,44 @@ const DETAIL_SECTION_OPTIONS: Array<{ value: DetailSectionKey; label: string }> 
   { value: "health", label: "Class Health %" },
 ];
 
+function ChapterBreakdown({ detail }: { detail: SchoolOverviewTableRowDetailSnapshot }) {
+  return (
+    <section className="school-overview-table-detail-section school-overview-chapter-section">
+      <SectionHead title="Chapter-level learning breakdown" count={`${detail.chapters.length} chapters`} />
+      <p className="school-overview-table-detail-help">
+        Chapter results use the selected classroom, subject and period. Understanding is calculated through the existing Learning Canonical path; doubt counts use the existing Live-reconciled doubt evidence. Difficulty is ranked by understanding, while Recovery is ranked by total doubts raised across the chapters shown.
+      </p>
+      {!detail.doubtsUnavailable && detail.unassignedChapterDoubts > 0 && (
+        <div className="school-overview-table-detail-help" role="status">
+          {detail.unassignedChapterDoubts} doubt{detail.unassignedChapterDoubts === 1 ? " is" : "s are"} included in the subject total but cannot be assigned to a chapter because the matching Daily Log link is missing or outside this selected period. They are not silently attributed to another chapter.
+        </div>
+      )}
+      {!detail.chapters.length ? (
+        <div className="school-overview-table-detail-empty">No chapter-linked lessons were recorded in this period.</div>
+      ) : (
+        <div className="school-overview-chapter-table-scroll" role="region" aria-label="Chapter-level learning breakdown" tabIndex={0}>
+          <table className="school-overview-chapter-table">
+            <thead><tr><th>Chapter</th><th>Topics</th><th>Subtopics</th><th>Understanding</th><th>Difficulty</th><th>Doubts</th><th>Recovery</th></tr></thead>
+            <tbody>
+              {detail.chapters.map((chapter, index) => (
+                <tr key={`${chapter.chapterName}-${index}`}>
+                  <td><strong>{chapter.chapterName}</strong></td>
+                  <td>{chapter.topicsTaught}</td>
+                  <td>{chapter.subtopicsTaught}</td>
+                  <td><span className="school-overview-chapter-understanding">{chapter.understandingRate}%</span></td>
+                  <td><span className={`school-overview-chapter-difficulty is-${chapter.difficulty.toLowerCase()}`}>{chapter.difficulty}</span></td>
+                  <td>{detail.doubtsUnavailable ? "Unavailable" : chapter.doubts}</td>
+                  <td>{detail.doubtsUnavailable ? "Unavailable" : <span className={`school-overview-chapter-recovery is-${chapter.recovery.toLowerCase()}`}>{chapter.recovery}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SelectedDetailSection({
   detail,
   section,
@@ -351,6 +389,8 @@ export default function SchoolOverviewTableRowDetailPopup({
                 <span>{detail.classroom} · {detail.subjectName} · Teacher: {detail.teacherName}</span>
                 <p>This view explains every number shown in the selected row. The first figure is the overall result for the selected period, followed by the day-by-day evidence. No technical database or system terminology is used here.</p>
               </section>
+
+              <ChapterBreakdown detail={detail} />
 
               <div className="school-overview-table-detail-selector">
                 <label htmlFor="school-overview-table-detail-section-select">View detail for</label>

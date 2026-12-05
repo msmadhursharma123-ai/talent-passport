@@ -46,6 +46,19 @@ function normalizeConcept(value: unknown) {
   return String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+function countUniqueSubtopics(logs: any[]) {
+  const values = new Set<string>();
+  for (const log of logs) {
+    const concepts = Array.isArray(log?.concepts_covered) ? log.concepts_covered : [];
+    for (const concept of concepts) {
+      const label = String(concept ?? "").trim();
+      const key = normalizeConcept(label);
+      if (key) values.add(key);
+    }
+  }
+  return values.size;
+}
+
 function effectiveUnderstanding(raw: SchoolIntelligenceRawData, feedback: any) {
   const original = feedback.understanding_level;
   if (feedback?._live_reconciled === true) return original;
@@ -384,6 +397,7 @@ export function buildSchoolIntelligenceSnapshot(
       teacherName: teacher?.full_name ?? "Teacher",
       totalStudents: rosterForAssignment(assignment).length,
       topicsTaught: logs.length,
+      subtopicsTaught: countUniqueSubtopics(logs),
       responses:
         aggregate.responseStudentObservations + aggregate.absentStudentObservations,
       responseRate: aggregate.responseRate,
@@ -392,6 +406,7 @@ export function buildSchoolIntelligenceSnapshot(
       didntUnderstand: aggregate.didntUnderstandStudentObservations,
       understandingRate: aggregate.understandingRate,
       partialUnderstandingRate: aggregate.partialRate,
+      didntUnderstandRate: aggregate.didntUnderstandRate,
       doubtRate: calculateLearningDoubtRate(
         aggregate.partialStudentObservations,
         aggregate.didntUnderstandStudentObservations,

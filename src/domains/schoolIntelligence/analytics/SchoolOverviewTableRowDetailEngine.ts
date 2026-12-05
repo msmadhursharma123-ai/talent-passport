@@ -10,6 +10,7 @@ import {
 } from "../../learningAnalytics/canonical/LearningAnalyticsCanonicalService";
 import type { SchoolIntelligenceRawData } from "../repository/SchoolIntelligenceRepository";
 import type {
+  SchoolOverviewTableRowDetailChapter,
   SchoolOverviewTableRowDetailDay,
   SchoolOverviewTableRowDetailMetricSummary,
   SchoolOverviewTableRowDetailSnapshot,
@@ -172,6 +173,114 @@ function topicForLog(log: any, teacherName: string): SchoolOverviewTableRowDetai
       ? log.concepts_covered.map((value: unknown) => clean(value)).filter(Boolean)
       : [],
   };
+}
+
+function chapterNameForLog(log: any) {
+  const value = clean(log?.chapter_name).replace(/^__TP_MANUAL_CHAPTER__:/, "").trim();
+  return value || "Chapter not recorded";
+}
+
+function uniqueTopicCount(logs: any[]) {
+  const values = new Set<string>();
+  for (const log of logs) {
+    const topic = clean(log?.topic_name);
+    if (!topic) continue;
+    values.add(topic.toLowerCase().replace(/\s+/g, " "));
+  }
+  return values.size;
+}
+
+function uniqueSubtopicCount(logs: any[]) {
+  const values = new Set<string>();
+  for (const log of logs) {
+    const concepts = Array.isArray(log?.concepts_covered) ? log.concepts_covered : [];
+    for (const concept of concepts) {
+      const label = clean(concept);
+      if (label) values.add(label.toLowerCase().replace(/\s+/g, " "));
+    }
+  }
+  return values.size;
+}
+
+function relativeTier<T>(
+  rows: T[],
+  valueOf: (row: T) => number,
+  lowLabel: string,
+  middleLabel: string,
+  highLabel: string,
+  reverse = false,
+): Map<T, string> {
+  const distinctValues = Array.from(new Set(rows.map(valueOf))).sort((a, b) =>
+    reverse ? b - a : a - b,
+  );
+  const tierByValue = new Map<number, string>();
+
+  // Rank distinct values rather than row positions. This guarantees that tied
+  // minimum/maximum counts stay in the lowest/highest tier even when a large
+  // tie group spans a percentile boundary.
+  distinctValues.forEach((value, index) => {
+    const percentile = distinctValues.length <= 1
+      ? 0.5
+      : index / (distinctValues.length - 1);
+    const label = percentile < 1 / 3
+      ? lowLabel
+      : percentile > 2 / 3
+        ? highLabel
+        : middleLabel;
+    tierByValue.set(value, label);
+  });
+
+  return new Map(rows.map(row => [row, tierByValue.get(valueOf(row)) ?? middleLabel]));
+}
+
+function buildChapterBreakdown(
+  raw: SchoolIntelligenceRawData,
+  logs: any[],
+  roster: string[],
+  doubts: any[],
+): SchoolOverviewTableRowDetailChapter[] {
+  const groups = new Map<string, any[]>();
+  for (const log of logs) {
+    const name = chapterNameForLog(log);
+    const key = name.trim().replace(/\s+/g, " ").toLowerCase();
+    const bucket = groups.get(key) ?? [];
+    bucket.push(log);
+    groups.set(key, bucket);
+  }
+
+  const rows = Array.from(groups.entries()).map(([key, chapterLogs]) => {
+    const chapterDoubts = doubts.filter(doubt =>
+      chapterLogs.some(log => String(log.id ?? "") === String(doubt.daily_log_uuid ?? "")),
+    );
+    const summary = summaryFromLogs(raw, chapterLogs, roster, chapterDoubts);
+    return {
+      chapterName: chapterNameForLog(chapterLogs[0]),
+      // Count distinct topic names, not Daily Log rows. Re-teaching or
+      // revisiting the same topic on multiple dates must not inflate the
+      // chapter's topic count.
+      topicsTaught: uniqueTopicCount(chapterLogs),
+      subtopicsTaught: uniqueSubtopicCount(chapterLogs),
+      understandingRate: summary.understandingRate,
+      difficulty: "Medium" as const,
+      doubts: chapterDoubts.length,
+      recovery: "Attention" as const,
+      _key: key,
+    };
+  });
+
+  // Relative thirds are calculated within this selected classroom/subject/period.
+  // Equal values share a tier, avoiding arbitrary fixed doubt thresholds.
+  const recovery = relativeTier(rows, row => row.doubts, "Improving", "Attention", "Critical");
+  const difficulty = relativeTier(rows, row => row.understandingRate, "High", "Medium", "Low");
+  return rows.map(row => ({
+    chapterName: row.chapterName,
+    topicsTaught: row.topicsTaught,
+    subtopicsTaught: row.subtopicsTaught,
+    understandingRate: row.understandingRate,
+    difficulty: (difficulty.get(row) ?? "Medium") as "Low" | "Medium" | "High",
+    doubts: row.doubts,
+    recovery: (recovery.get(row) ?? "Attention") as "Improving" | "Attention" | "Critical",
+  }));
 }
 
 function buildStudentDetails(
@@ -384,6 +493,14 @@ export function buildSchoolOverviewTableRowDetail(
     overall,
     tableRowTotalStudents: resolvedTableRowTotalStudents,
     topics,
+    chapters: buildChapterBreakdown(raw, logs, roster, doubts),
+    unassignedChapterDoubts: (() => {
+      const linkedLogIds = new Set(logs.map(log => String(log.id ?? "")).filter(Boolean));
+      return doubts.filter(doubt => {
+        const logId = String(doubt.daily_log_uuid ?? "").trim();
+        return !logId || !linkedLogIds.has(logId);
+      }).length;
+    })(),
     students: buildStudentDetails(raw, logs, rosterStudents, doubts),
     days,
     doubtsUnavailable: raw.doubtsLoadFailed,
