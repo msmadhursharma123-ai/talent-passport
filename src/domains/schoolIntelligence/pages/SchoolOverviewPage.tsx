@@ -26,6 +26,7 @@ import type { SchoolIntelligenceRawData } from "../repository/SchoolIntelligence
 import SchoolWeeklyMeetingInsights from "../components/weeklyMeetingInsights/SchoolWeeklyMeetingInsights";
 import SchoolAnalyticsLoadingPopup from "../components/SchoolAnalyticsLoadingPopup";
 import TrackRecordModal from "../../trackRecord/TrackRecordModal";
+import NewEnrollmentApplicationPopup from "../../admissionIntelligence/pages/NewEnrollmentApplicationPopup";
 
 type RangeValue = "30" | "60" | "90" | "custom";
 type SortKey =
@@ -61,6 +62,7 @@ export default function SchoolOverviewPage() {
   const [showTeacherAccessManager, setShowTeacherAccessManager] = useState(false);
   const [showStudentAccessManager, setShowStudentAccessManager] = useState(false);
   const [showTrackRecord, setShowTrackRecord] = useState(false);
+  const [showNewEnrollmentApplication, setShowNewEnrollmentApplication] = useState(false);
   const [data, setData] = useState<SchoolIntelligenceSnapshot | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -884,6 +886,23 @@ export default function SchoolOverviewPage() {
               >
                 + Create Students
               </button>
+              <button
+                type="button"
+                onClick={() => setShowNewEnrollmentApplication(true)}
+                style={{
+                  border: "1px solid #C7D2FE",
+                  borderRadius: 12,
+                  background: "linear-gradient(135deg,#EEF2FF,#FFFFFF)",
+                  color: "#4338CA",
+                  padding: "10px 14px",
+                  fontSize: 11,
+                  fontWeight: 900,
+                  cursor: "pointer",
+                  boxShadow: "0 6px 16px rgba(67,56,202,.08)",
+                }}
+              >
+                + New Enrollment Application
+              </button>
             </div>
           </div>
         </section>
@@ -1338,6 +1357,10 @@ export default function SchoolOverviewPage() {
 
       {showTrackRecord && (
         <TrackRecordModal audience="school" onClose={() => setShowTrackRecord(false)} />
+      )}
+
+      {showNewEnrollmentApplication && (
+        <NewEnrollmentApplicationPopup onClose={() => setShowNewEnrollmentApplication(false)} />
       )}
     </main>
   );
