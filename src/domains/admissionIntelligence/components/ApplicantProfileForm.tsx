@@ -5,6 +5,52 @@ const classes = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","1
 const fatherOccupations = ["Private Job", "Govt. Job", "Businessman"];
 const motherOccupations = ["Private Job", "Govt. Job", "Businesswoman"];
 
+const parentQuestions = [
+  {
+    key: "reasonsForChangingSchool" as const,
+    otherKey: "changingSchool" as const,
+    title: "Why are you considering changing schools?",
+    options: [
+      "I want better academic performance and stronger learning outcomes for my child.",
+      "I feel my child is not receiving enough individual attention and support.",
+      "I want my child to develop confidence, communication and overall personality.",
+      "I am looking for a safer, more disciplined and supportive school environment.",
+      "Due to a relocation, family circumstances or dissatisfaction with the current arrangement, I need a better-suited school.",
+    ],
+  },
+  {
+    key: "missingFromCurrentSchool" as const,
+    otherKey: "missingFromSchool" as const,
+    title: "What is missing in your current school?",
+    options: [
+      "Better teaching quality, academic support and conceptual understanding.",
+      "More personal attention, regular teacher interaction and understanding of my child's needs.",
+      "More opportunities in sports, competitions, creativity, leadership and extracurricular activities.",
+      "Better communication, confidence-building, discipline and emotional development.",
+      "Better infrastructure, facilities, transport, safety or overall school management.",
+    ],
+  },
+  {
+    key: "schoolChoicePriorities" as const,
+    otherKey: "schoolPriorities" as const,
+    title: "What matters most when choosing a school?",
+    options: [
+      "Strong academics, qualified teachers and consistent academic results.",
+      "Individual attention, student care and a supportive teacher-student relationship.",
+      "Holistic development, confidence, communication, leadership and practical skills.",
+      "Safety, discipline, values and a positive learning environment.",
+      "Affordable fees, convenient location, transport and good overall value for money.",
+    ],
+  },
+];
+
+const emptyParentSelections = () => ({
+  reasonsForChangingSchool: [] as string[],
+  missingFromCurrentSchool: [] as string[],
+  schoolChoicePriorities: [] as string[],
+  otherReasons: {} as { changingSchool?: string; missingFromSchool?: string; schoolPriorities?: string },
+});
+
 export default function ApplicantProfileForm({
   onSubmit,
   busy,
@@ -14,13 +60,22 @@ export default function ApplicantProfileForm({
   busy?: boolean;
   initialValue?: AdmissionApplicantInput | null;
 }) {
-  const [form, setForm] = useState<AdmissionApplicantInput>(initialValue ?? {
+  const [form, setForm] = useState<AdmissionApplicantInput>(initialValue ? { ...initialValue, parentSelections: initialValue.parentSelections ?? emptyParentSelections() } : {
     studentName: "", age: 6, gender: "Male", admissionClass: "1st", lastSchoolName: "",
     fatherName: "", fatherContact: "", fatherOccupation: "",
-    motherName: "", motherContact: "", motherOccupation: "",
+    motherName: "", motherContact: "", motherOccupation: "", parentSelections: emptyParentSelections(),
   });
   const [error, setError] = useState("");
-  const set = (key: keyof AdmissionApplicantInput, value: string | number | boolean) =>
+  const parentSelections = form.parentSelections ?? emptyParentSelections();
+  function toggleParentSelection(key: "reasonsForChangingSchool" | "missingFromCurrentSchool" | "schoolChoicePriorities", option: string) {
+    const current = parentSelections[key];
+    setForm(value => ({ ...value, parentSelections: { ...parentSelections, [key]: current.includes(option) ? current.filter(item => item !== option) : [...current, option] } }));
+  }
+  function setOtherReason(key: "changingSchool" | "missingFromSchool" | "schoolPriorities", value: string) {
+    setForm(current => ({ ...current, parentSelections: { ...parentSelections, otherReasons: { ...parentSelections.otherReasons, [key]: value } } }));
+  }
+  type ApplicantScalarField = Exclude<keyof AdmissionApplicantInput, "parentSelections">;
+  const set = (key: ApplicantScalarField, value: string | number) =>
     setForm(current => ({ ...current, [key]: value }));
 
   function submit(event: React.FormEvent) {
@@ -78,6 +133,27 @@ export default function ApplicantProfileForm({
         <label className="admission-field admission-field-wide">Mother's Occupation
           <select value={form.motherOccupation} onChange={e => set("motherOccupation", e.target.value)}><option value="">Select occupation</option>{motherOccupations.map(x=><option key={x}>{x}</option>)}</select>
         </label>
+        <div className="admission-form-subhead">A little more about your school expectations</div>
+        {parentQuestions.map(question => {
+          const selected = parentSelections[question.key];
+          const otherSelected = selected.includes("Other");
+          return <fieldset className="admission-parent-question admission-field-wide" key={question.key}>
+            <legend>{question.title}</legend>
+            <div className="admission-parent-options">
+              {question.options.map((option, index) => <label className="admission-parent-option" key={option}>
+                <input type="checkbox" checked={selected.includes(option)} onChange={() => toggleParentSelection(question.key, option)} />
+                <span>{option}</span>
+              </label>)}
+              <label className="admission-parent-option admission-parent-other">
+                <input type="checkbox" checked={otherSelected} onChange={() => toggleParentSelection(question.key, "Other")} />
+                <span>Other</span>
+              </label>
+            </div>
+            {otherSelected && <label className="admission-field admission-parent-other-field">Please tell us your reason
+              <textarea value={parentSelections.otherReasons[question.otherKey] ?? ""} onChange={event => setOtherReason(question.otherKey, event.target.value)} maxLength={500} rows={2} placeholder="Enter your reason" required />
+            </label>}
+          </fieldset>;
+        })}
       </div>
       {error && <div className="admission-error" role="alert">{error}</div>}
       <div className="admission-actions"><button className="admission-primary" type="submit" disabled={busy}>{busy ? "Please wait…" : "Continue to Questionnaire"}</button></div>

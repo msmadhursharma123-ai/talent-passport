@@ -11,6 +11,12 @@ export interface AdmissionApplicantInput {
   motherName: string;
   motherContact: string;
   motherOccupation: string;
+  parentSelections: {
+    reasonsForChangingSchool: string[];
+    missingFromCurrentSchool: string[];
+    schoolChoicePriorities: string[];
+    otherReasons: { changingSchool?: string; missingFromSchool?: string; schoolPriorities?: string };
+  };
 }
 
 export interface AdmissionQuestion {
@@ -48,6 +54,11 @@ export interface AdmissionReportSnapshot {
     details: string[];
   }>;
   answers: AdmissionAnswers;
+  parentPsychology?: {
+    selections: string[];
+    priorities: string[];
+    selectionGroups: Array<{ question: string; selections: string[] }>;
+  };
 }
 
 export interface AdmissionHistoryRow {

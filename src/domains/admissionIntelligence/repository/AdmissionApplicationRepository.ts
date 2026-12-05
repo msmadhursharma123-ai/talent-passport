@@ -3,7 +3,7 @@ import { requireSchoolIdentity } from "../../../services/identityService";
 import { admissionQuestions } from "../data/admissionQuestionnaire";
 import { ADMISSION_OPTION_MAPPING } from "../data/admissionTalentFramework";
 import type { AdmissionApplicantInput, AdmissionHistoryRow, AdmissionReportSnapshot } from "../models/AdmissionModels";
-import { ADMISSION_QUESTIONNAIRE_VERSION, ADMISSION_SCORING_ENGINE_VERSION } from "../engines/ApplicantDNAEngine";
+import { ADMISSION_QUESTIONNAIRE_VERSION, ADMISSION_SCORING_ENGINE_VERSION, buildApplicantDNAReport } from "../engines/ApplicantDNAEngine";
 import { validateAdmissionAnswers } from "../engines/AdmissionAnswerValidation";
 
 function requireContext() {
@@ -28,6 +28,13 @@ function isValidReportSnapshot(value: any): value is AdmissionReportSnapshot {
   const expected = ["Communication","Leadership","Creativity","CriticalThinking","Collaboration","Confidence","Resilience","Entrepreneurship"];
   if (expected.some(key => !Number.isFinite(Number(value.metrics.normalizedScores[key])) || Number(value.metrics.normalizedScores[key]) < 0 || Number(value.metrics.normalizedScores[key]) > 100)) return false;
   if (!value.answers || typeof value.answers !== "object" || Array.isArray(value.answers)) return false;
+  if (value.parentPsychology !== undefined && value.parentPsychology !== null) {
+    const psychology = value.parentPsychology;
+    if (!psychology || !Array.isArray(psychology.selections) || !psychology.selections.every((item: unknown) => typeof item === "string") ||
+        !Array.isArray(psychology.priorities) || !psychology.priorities.every((item: unknown) => typeof item === "string") ||
+        !Array.isArray(psychology.selectionGroups) || psychology.selectionGroups.length !== 3 ||
+        !psychology.selectionGroups.every((group: any) => group && typeof group.question === "string" && Array.isArray(group.selections) && group.selections.every((item: unknown) => typeof item === "string"))) return false;
+  }
   return value.sections.every((section: any, index: number) =>
     section && section.id === index + 1 && typeof section.title === "string" &&
     typeof section.summary === "string" && Array.isArray(section.details)
@@ -50,10 +57,35 @@ export async function createAdmissionApplication(
 ): Promise<{ applicantUuid: string; reportUuid: string }> {
   const answerErrors = validateAdmissionAnswers(answers);
   if (answerErrors.length) throw new Error(answerErrors.join(" "));
+  const parentSelections = applicant.parentSelections;
+  if (!parentSelections || !Array.isArray(parentSelections.reasonsForChangingSchool) || !Array.isArray(parentSelections.missingFromCurrentSchool) || !Array.isArray(parentSelections.schoolChoicePriorities) || !parentSelections.otherReasons || typeof parentSelections.otherReasons !== "object") {
+    throw new Error("Complete the parent expectation questions before continuing.");
+  }
+  const parentQuestionKeys = ["reasonsForChangingSchool", "missingFromCurrentSchool", "schoolChoicePriorities"] as const;
+  if (Object.keys(parentSelections.otherReasons).some(key => !["changingSchool", "missingFromSchool", "schoolPriorities"].includes(key))) {
+    throw new Error("A parent Other response contains an unexpected field.");
+  }
+  const allowedParentOptions = [
+    ["I want better academic performance and stronger learning outcomes for my child.", "I feel my child is not receiving enough individual attention and support.", "I want my child to develop confidence, communication and overall personality.", "I am looking for a safer, more disciplined and supportive school environment.", "Due to a relocation, family circumstances or dissatisfaction with the current arrangement, I need a better-suited school.", "Other"],
+    ["Better teaching quality, academic support and conceptual understanding.", "More personal attention, regular teacher interaction and understanding of my child's needs.", "More opportunities in sports, competitions, creativity, leadership and extracurricular activities.", "Better communication, confidence-building, discipline and emotional development.", "Better infrastructure, facilities, transport, safety or overall school management.", "Other"],
+    ["Strong academics, qualified teachers and consistent academic results.", "Individual attention, student care and a supportive teacher-student relationship.", "Holistic development, confidence, communication, leadership and practical skills.", "Safety, discipline, values and a positive learning environment.", "Affordable fees, convenient location, transport and good overall value for money.", "Other"],
+  ];
+  parentQuestionKeys.forEach((key, index) => {
+    const values = parentSelections[key];
+    if (values.length !== new Set(values).size || values.some(value => !allowedParentOptions[index].includes(value))) throw new Error("A parent expectation selection is invalid.");
+    const otherKey = (["changingSchool", "missingFromSchool", "schoolPriorities"] as const)[index];
+    const rawOtherText = parentSelections.otherReasons[otherKey];
+    if (rawOtherText !== undefined && typeof rawOtherText !== "string") throw new Error("An Other explanation must be text.");
+    const otherText = String(rawOtherText ?? "").trim();
+    if (values.includes("Other") && (!otherText || otherText.length > 500)) throw new Error("Please enter the reason selected under Other (maximum 500 characters).");
+    if (!values.includes("Other") && otherText) throw new Error("Clear the Other explanation or select Other.");
+  });
   const reportAnswersMatch = admissionQuestions.every(question =>
     JSON.stringify(report.answers?.[question.id]) === JSON.stringify(answers[question.id])
   );
-  if (!isValidReportSnapshot(report) || !reportAnswersMatch ||
+  const expectedParentPsychology = buildApplicantDNAReport(answers, applicant.parentSelections).parentPsychology;
+  const parentPsychologyMatches = JSON.stringify(report.parentPsychology) === JSON.stringify(expectedParentPsychology);
+  if (!isValidReportSnapshot(report) || !reportAnswersMatch || !parentPsychologyMatches ||
       report.questionnaireVersion !== ADMISSION_QUESTIONNAIRE_VERSION ||
       report.scoringEngineVersion !== ADMISSION_SCORING_ENGINE_VERSION) {
     throw new Error("The DNA report does not match the validated questionnaire answers and calculation version.");

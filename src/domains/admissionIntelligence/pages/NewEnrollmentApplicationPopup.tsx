@@ -99,7 +99,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
         pendingSubmission.current = {
           payloadKey,
           key: createSubmissionKey(),
-          report: buildApplicantDNAReport(answers),
+          report: buildApplicantDNAReport(answers, applicant.parentSelections),
         };
       }
       const pending = pendingSubmission.current;

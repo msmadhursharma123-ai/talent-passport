@@ -1,5 +1,5 @@
 import { admissionQuestions } from "../data/admissionQuestionnaire";
-import type { AdmissionAnswers, AdmissionReportSnapshot } from "../models/AdmissionModels";
+import type { AdmissionAnswers, AdmissionApplicantInput, AdmissionReportSnapshot } from "../models/AdmissionModels";
 import { calculateAdmissionTalentScores } from "./AdmissionScoringEngine";
 import { generateAdmissionPassport } from "./AdmissionPassportEngine";
 
@@ -11,7 +11,8 @@ function strings(value: unknown): string[] {
 }
 
 export function buildApplicantDNAReport(
-  answers: AdmissionAnswers
+  answers: AdmissionAnswers,
+  parentSelections?: AdmissionApplicantInput["parentSelections"]
 ): AdmissionReportSnapshot {
   const scores = calculateAdmissionTalentScores(answers);
   const metrics = generateAdmissionPassport(scores, answers);
@@ -29,6 +30,35 @@ export function buildApplicantDNAReport(
   };
   const evidenceLabel = `${respondentLabel[respondent] ?? "Respondent-reported"} preliminary profile`;
   const sixCore = ["Leadership", "Collaboration", "Creativity", "CriticalThinking", "Confidence", "Communication"];
+  const otherReasonEntries = [
+    ["changingSchool", parentSelections?.otherReasons?.changingSchool],
+    ["missingFromSchool", parentSelections?.otherReasons?.missingFromSchool],
+    ["schoolPriorities", parentSelections?.otherReasons?.schoolPriorities],
+  ] as const;
+  const rawGroups = [
+    { question: "Why are you considering changing schools?", selections: parentSelections?.reasonsForChangingSchool ?? [] },
+    { question: "What is missing in your current school?", selections: parentSelections?.missingFromCurrentSchool ?? [] },
+    { question: "What matters most when choosing a school?", selections: parentSelections?.schoolChoicePriorities ?? [] },
+  ];
+  const groups = rawGroups.map((group, index) => {
+    const otherText = String(otherReasonEntries[index][1] ?? "").trim();
+    const selected = group.selections.filter(value => value !== "Other");
+    return { ...group, selections: otherText && group.selections.includes("Other") ? [...selected, `Other: ${otherText}`] : selected };
+  });
+  const selections = groups.flatMap(group => group.selections);
+  const priorityRules: Array<[RegExp, string]> = [
+    [/academic|teaching quality|learning outcomes|conceptual understanding|qualified teachers|results/i, "Academic improvement"],
+    [/individual attention|personal attention|teacher interaction|student care|child's needs|supportive teacher/i, "Individual attention"],
+    [/confidence|communication|personality|leadership|holistic development|practical skills|extracurricular|sports|competitions|creativity/i, "Confidence development"],
+    [/safe|safety|discipline|values|supportive school environment|positive learning environment/i, "Safety and discipline"],
+    [/infrastructure|facilities|transport|management|affordable fees|location|value for money/i, "Facilities, convenience and value"],
+    [/relocation|family circumstances|better-suited|current arrangement/i, "Family circumstances and school fit"],
+  ];
+  // Keep priority ordering canonical and identical to the database validator.
+  // Parent checkbox click order must never make a valid submission fail.
+  const priorities = priorityRules
+    .filter(([pattern]) => selections.some(selection => pattern.test(selection)))
+    .map(([, label]) => label);
 
   const sections: AdmissionReportSnapshot["sections"] = [
     { id: 1, title: "Live Talent Passport", status: "available", summary: "Preliminary applicant discovery snapshot based on the submitted questionnaire.", details: [`DNA index: ${metrics.dnaIndex}/100`, `This is a ${evidenceLabel.toLowerCase()}, not a verified student assessment.`] },
@@ -64,6 +94,7 @@ export function buildApplicantDNAReport(
     },
     sections,
     answers,
+    parentPsychology: { selections, priorities, selectionGroups: groups },
   };
 }
 
