@@ -114,6 +114,7 @@ export interface TeacherDashboardSnapshot {
     examPapers: number | null;
   };
   assignments: TeacherDashboardAssignmentRow[];
+  availableAssignments: Array<{ assignmentUuid: string; className: string; sectionName: string; subjectName: string }>;
   topicHistory: TeacherDashboardTopicHistoryRow[];
   subtopicHistory: TeacherDashboardSubtopicHistoryRow[];
   chaptersByAssignment: Record<string, TeacherDashboardChapterRow[]>;
@@ -126,4 +127,10 @@ export interface TeacherDashboardSnapshot {
 export interface LoadTeacherDashboardInput {
   periodMode: TeacherDashboardPeriodMode;
   academicYear: SchoolAcademicYear | null;
+}
+
+export interface TeacherDashboardDataFilters {
+  assignmentUuid: string | null;
+  startDate: string;
+  endDate: string;
 }

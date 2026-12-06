@@ -12,6 +12,7 @@ import type {
   TeacherDashboardSnapshot,
   TeacherDashboardSubtopicHistoryRow,
   TeacherDashboardTopicHistoryRow,
+  TeacherDashboardDataFilters,
 } from "../types/TeacherDashboardModels";
 
 const COMPLETE = "I completely understood.";
@@ -297,12 +298,35 @@ function buildTopicHistory(raw: TeacherDashboardRawSnapshot): {
   return { topics, subtopics };
 }
 
-export function buildTeacherDashboardSnapshot(raw: TeacherDashboardRawSnapshot): TeacherDashboardSnapshot {
-  const plannerAttribution = plannerCountsByAssignment(raw);
+export function buildTeacherDashboardSnapshot(rawInput: TeacherDashboardRawSnapshot, filters?: TeacherDashboardDataFilters): TeacherDashboardSnapshot {
+  const assignmentIds = filters?.assignmentUuid ? new Set([filters.assignmentUuid]) : null;
+  const inRange = (value: unknown) => {
+    const date = indiaDateKey(value);
+    return Boolean(date && (!filters?.startDate || date >= filters.startDate) && (!filters?.endDate || date <= filters.endDate));
+  };
+  const logs = rawInput.logs.filter((row) => inRange(row.log_date) && (!assignmentIds || assignmentIds.has(clean(row.teacher_assignment_uuid))));
+  const logIds = new Set(logs.map((row) => clean(row.id)));
+  const filteredPlanners = rawInput.planners.filter((row) => inRange(row.submittedAt) &&
+    (!assignmentIds || rawInput.assignments.some((assignment) =>
+      assignmentIds.has(clean(assignment.id)) &&
+      normalized(assignment.className) === normalized(row.className) &&
+      normalized(assignment.sectionName) === normalized(row.sectionName) &&
+      normalized(assignment.subjectName) === normalized(row.subjectName)
+    )));
+  // Preserve the complete assignment universe for planner ambiguity checks.
+  const plannerAttribution = plannerCountsByAssignment({ ...rawInput, planners: filteredPlanners });
+  const raw: TeacherDashboardRawSnapshot = {
+    ...rawInput,
+    assignments: rawInput.assignments.filter((row) => !assignmentIds || assignmentIds.has(clean(row.id))),
+    logs,
+    feedback: rawInput.feedback.filter((row) => logIds.has(clean(row.daily_log_uuid))),
+    doubts: rawInput.doubts.filter((row) => inRange(row.log_date || row.created_at) && (!assignmentIds || assignmentIds.has(clean(row.teacher_assignment_uuid)))),
+    planners: filteredPlanners,
+  };
   const assignments = raw.assignments.map((assignment) => assignmentMetrics(raw, assignment, plannerAttribution.counts));
-  const assignmentIds = new Set(assignments.map((row) => row.assignmentUuid));
-  const scopedLogs = raw.logs.filter((log) => assignmentIds.has(clean(log.teacher_assignment_uuid)));
-  const scopedDoubts = raw.doubts.filter((doubt) => assignmentIds.has(clean(doubt.teacher_assignment_uuid)));
+  const assignmentRowIds = new Set(assignments.map((row) => row.assignmentUuid));
+  const scopedLogs = raw.logs.filter((log) => assignmentRowIds.has(clean(log.teacher_assignment_uuid)));
+  const scopedDoubts = raw.doubts.filter((doubt) => assignmentRowIds.has(clean(doubt.teacher_assignment_uuid)));
   const scopedPlanners = raw.planners.filter((row) => Boolean(row.submittedAt));
   const history = buildTopicHistory({ ...raw, logs: scopedLogs });
   const assignmentRosters = raw.assignments.map((assignment) =>
@@ -353,6 +377,12 @@ export function buildTeacherDashboardSnapshot(raw: TeacherDashboardRawSnapshot):
       examPapers: raw.plannersAvailable ? countPlanner("exam_paper") : null,
     },
     assignments,
+    availableAssignments: rawInput.assignments.map((assignment) => ({
+      assignmentUuid: clean(assignment.id),
+      className: clean(assignment.className),
+      sectionName: clean(assignment.sectionName),
+      subjectName: clean(assignment.subjectName),
+    })),
     topicHistory: history.topics,
     subtopicHistory: history.subtopics,
     chaptersByAssignment,

@@ -8,6 +8,7 @@ import type {
   TeacherDashboardChapterRow,
   TeacherDashboardPeriodMode,
   TeacherDashboardSnapshot,
+  TeacherDashboardDataFilters,
 } from "../types/TeacherDashboardModels";
 import "./teacherDashboard.css";
 
@@ -23,6 +24,14 @@ function dateLabel(value: string): string {
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00`);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
+function todayIndiaDate(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+function daysBefore(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() - days);
+  return value.toISOString().slice(0, 10);
+}
 function assignmentLabel(row: Pick<TeacherDashboardAssignmentRow, "className" | "sectionName" | "subjectName">): string {
   return `${row.className || "Class —"} · ${row.sectionName || "Section —"} · ${row.subjectName || "Subject —"}`;
 }
@@ -31,6 +40,15 @@ export default function TeacherDashboardPage() {
   const { academicYear, years } = useAcademicYearContext();
   const currentAcademicYear = years.find((year) => year.isCurrent) ?? academicYear;
   const [periodMode, setPeriodMode] = useState<TeacherDashboardPeriodMode>("CURRENT_ACADEMIC_YEAR");
+  const [assignmentFilter, setAssignmentFilter] = useState("ALL");
+  const [rangeMode, setRangeMode] = useState("30");
+  const [customStart, setCustomStart] = useState(daysBefore(todayIndiaDate(), 29));
+  const [customEnd, setCustomEnd] = useState(todayIndiaDate());
+  const dashboardFilters = useMemo<TeacherDashboardDataFilters>(() => {
+    const endDate = rangeMode === "CUSTOM" ? customEnd : todayIndiaDate();
+    const startDate = rangeMode === "CUSTOM" ? customStart : daysBefore(endDate, Number(rangeMode) - 1);
+    return { assignmentUuid: assignmentFilter === "ALL" ? null : assignmentFilter, startDate, endDate };
+  }, [assignmentFilter, rangeMode, customStart, customEnd]);
   const [snapshot, setSnapshot] = useState<TeacherDashboardSnapshot | null>(null);
   // Keep the last successful snapshot available during transient refresh failures.
   // This also keeps the Realtime/polling subscription alive while a retry is pending.
@@ -42,6 +60,20 @@ export default function TeacherDashboardPage() {
   const requestId = useRef(0);
   const loadingRef = useRef(false);
 
+  // A snapshot is valid only for the exact period and dashboard filters that
+  // produced it. Invalidate it before changing those criteria so old figures
+  // can never remain visible beneath newly selected filter labels.
+  const invalidateSnapshotForCriteriaChange = useCallback(() => {
+    requestId.current += 1;
+    loadingRef.current = false;
+    snapshotRef.current = null;
+    setSnapshot(null);
+    setError(null);
+    setSelectedCard(null);
+    setSelectedAssignment(null);
+    setLoading(true);
+  }, []);
+
   const refresh = useCallback(async () => {
     const request = ++requestId.current;
     loadingRef.current = true;
@@ -51,7 +83,7 @@ export default function TeacherDashboardPage() {
       const result = await loadTeacherDashboard({
         periodMode,
         academicYear: periodMode === "CURRENT_ACADEMIC_YEAR" ? currentAcademicYear : null,
-      });
+      }, dashboardFilters);
       if (request !== requestId.current) return;
       snapshotRef.current = result;
       setSnapshot(result);
@@ -69,7 +101,7 @@ export default function TeacherDashboardPage() {
     } finally {
       if (request === requestId.current) { loadingRef.current = false; setLoading(false); }
     }
-  }, [periodMode, currentAcademicYear?.id]);
+  }, [periodMode, currentAcademicYear?.id, dashboardFilters]);
 
   useEffect(() => {
     void refresh();
@@ -107,6 +139,52 @@ export default function TeacherDashboardPage() {
     };
   }, [snapshot?.schoolUuid, refresh]);
 
+  const changeAssignmentFilter = useCallback((value: string) => {
+    if (value === assignmentFilter) return;
+    invalidateSnapshotForCriteriaChange();
+    setAssignmentFilter(value);
+  }, [assignmentFilter, invalidateSnapshotForCriteriaChange]);
+
+  const changeRangeMode = useCallback((value: string) => {
+    if (value === rangeMode) return;
+    invalidateSnapshotForCriteriaChange();
+    setRangeMode(value);
+  }, [rangeMode, invalidateSnapshotForCriteriaChange]);
+
+  const changeCustomStart = useCallback((value: string) => {
+    if (value === customStart) return;
+    invalidateSnapshotForCriteriaChange();
+    setCustomStart(value);
+  }, [customStart, invalidateSnapshotForCriteriaChange]);
+
+  const changeCustomEnd = useCallback((value: string) => {
+    if (value === customEnd) return;
+    invalidateSnapshotForCriteriaChange();
+    setCustomEnd(value);
+  }, [customEnd, invalidateSnapshotForCriteriaChange]);
+
+  const clearDashboardFilters = useCallback(() => {
+    const resetEnd = todayIndiaDate();
+    const resetStart = daysBefore(resetEnd, 29);
+    const alreadyAtDefaults =
+      assignmentFilter === "ALL" &&
+      rangeMode === "30" &&
+      customStart === resetStart &&
+      customEnd === resetEnd;
+
+    invalidateSnapshotForCriteriaChange();
+    setAssignmentFilter("ALL");
+    setRangeMode("30");
+    setCustomStart(resetStart);
+    setCustomEnd(resetEnd);
+
+    // If Clear Filters is pressed while every control is already at its
+    // default value, React has no changed dependency to trigger the loading
+    // effect. Explicitly reload so clearing can also recover an unavailable
+    // or previously failed dashboard snapshot.
+    if (alreadyAtDefaults) void refresh();
+  }, [assignmentFilter, rangeMode, customStart, customEnd, invalidateSnapshotForCriteriaChange, refresh]);
+
   const changePeriodMode = useCallback((nextMode: TeacherDashboardPeriodMode) => {
     if (nextMode === periodMode) return;
     // Invalidate any request for the previous period and clear its snapshot
@@ -118,6 +196,9 @@ export default function TeacherDashboardPage() {
     setError(null);
     setSelectedCard(null);
     setSelectedAssignment(null);
+    // An assignment from one period may not exist in the other period.
+    // Reset that scope instead of issuing a request with a stale assignment ID.
+    setAssignmentFilter("ALL");
     setLoading(true);
     setPeriodMode(nextMode);
   }, [periodMode]);
@@ -177,6 +258,28 @@ export default function TeacherDashboardPage() {
 
       {snapshot ? (
         <>
+          <section className="tdash-filter-panel" aria-label="Dashboard filters">
+            <div className="tdash-filter-field">
+              <label htmlFor="tdash-assignment-filter">CLASS / SECTION / SUBJECT</label>
+              <select id="tdash-assignment-filter" value={assignmentFilter} onChange={(event) => changeAssignmentFilter(event.target.value)}>
+                <option value="ALL">All Assignments</option>
+                {snapshot.availableAssignments.map((row) => <option key={row.assignmentUuid} value={row.assignmentUuid}>{assignmentLabel(row)}</option>)}
+              </select>
+            </div>
+            <div className="tdash-filter-field">
+              <label htmlFor="tdash-range-filter">TIME PERIOD</label>
+              <select id="tdash-range-filter" value={rangeMode} onChange={(event) => changeRangeMode(event.target.value)}>
+                <option value="30">Last 30 Days</option><option value="60">Last 60 Days</option><option value="90">Last 90 Days</option><option value="CUSTOM">Custom</option>
+              </select>
+            </div>
+            {rangeMode === "CUSTOM" ? <div className="tdash-filter-custom">
+              <label>From <input type="date" value={customStart} max={customEnd || undefined} onChange={(event) => changeCustomStart(event.target.value)} /></label>
+              <label>To <input type="date" value={customEnd} min={customStart || undefined} onChange={(event) => changeCustomEnd(event.target.value)} /></label>
+            </div> : null}
+            <div className="tdash-filter-footer"><span>{snapshot.assignments.length} assignment rows match the current filters.</span>
+              <button type="button" onClick={clearDashboardFilters}>Clear filters</button>
+            </div>
+          </section>
           <section className="tdash-table-section">
             <div className="tdash-section-heading"><div><h2>Teacher Assignment Overview</h2><p>One row per assigned class, section and subject. Select a row for chapter-level details.</p></div><span>{snapshot.assignments.length} assignments</span></div>
             <div className="tdash-table-scroll" role="region" aria-label="Teacher assignment overview table" tabIndex={0}>

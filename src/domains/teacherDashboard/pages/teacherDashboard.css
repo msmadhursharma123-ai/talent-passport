@@ -86,3 +86,54 @@
 .tdash-assignment-table td:nth-child(3) {
   box-sizing: border-box;
 }
+
+/* Phase 3 V1: Teacher Portal visual alignment and dashboard-wide filters. */
+.teacher-dashboard-page{background:radial-gradient(circle at 94% 7%,rgba(249,115,22,.075) 0,rgba(249,115,22,.075) 120px,transparent 121px),radial-gradient(circle at 8% 92%,rgba(37,99,235,.045) 0,rgba(37,99,235,.045) 150px,transparent 151px),#F8FAFC;color:#0F172A}
+.tdash-header{position:relative;align-items:center;min-height:112px;margin:0 0 12px;padding:22px 26px;border:1px solid #E2E8F0;border-radius:22px;background:linear-gradient(115deg,#fff 0%,#FFFCF8 100%);box-shadow:0 8px 28px rgba(15,23,42,.035);overflow:hidden}
+.tdash-header:after{content:"";position:absolute;right:12%;bottom:-90px;width:190px;height:190px;border-radius:50%;background:rgba(37,99,235,.035);pointer-events:none}
+.tdash-header h1{color:#0F172A;font-size:30px}
+.tdash-header p{font-size:15px;color:#64748B}
+.tdash-period-caption{margin:0 0 16px 2px;font-size:12px}
+.tdash-filter-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin:0 0 20px;padding:18px 20px;border:1px solid #DCE5F1;border-radius:20px;background:linear-gradient(145deg,#fff,#FBFCFE);box-shadow:0 5px 18px rgba(15,23,42,.035)}
+.tdash-filter-field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tdash-filter-field label,.tdash-filter-custom label{color:#64748B;font-size:11px;font-weight:900;letter-spacing:.65px}
+.tdash-filter-field select,.tdash-filter-custom input{box-sizing:border-box;width:100%;min-width:0;height:48px;padding:0 14px;border:1px solid #D6E0ED;border-radius:13px;background:#fff;color:#172033;font-family:inherit;font-size:14px;font-weight:700;outline:none}
+.tdash-filter-field select:focus,.tdash-filter-custom input:focus{border-color:#FB923C;box-shadow:0 0 0 3px rgba(249,115,22,.12)}
+.tdash-filter-custom{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
+.tdash-filter-custom label{display:flex;align-items:center;gap:8px;flex:1;min-width:180px}
+.tdash-filter-custom input{flex:1}
+.tdash-filter-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#64748B;font-size:12px;font-weight:700}
+.tdash-filter-footer button{padding:10px 14px;border:1px solid #DCE5F1;border-radius:11px;background:#fff;color:#334155;font-size:12px;font-weight:800;cursor:pointer}
+.tdash-filter-footer button:hover{border-color:#FDBA74;color:#C2410C;background:#FFFAF5}
+.tdash-table-section{border-color:#DCE5F1;border-radius:20px;box-shadow:0 6px 22px rgba(15,23,42,.035)}
+.tdash-section-heading h2{color:#173F78;font-size:20px}
+.tdash-assignment-table th{background:#F5F8FC;color:#64748B;font-size:10px;letter-spacing:.25px;text-transform:none;border-bottom:1px solid #DCE5F1}
+.tdash-assignment-table td{color:#334155;font-size:11px}
+.tdash-assignment-table td:nth-child(8){color:#2563EB;font-weight:800}
+.tdash-assignment-table td:nth-child(9){color:#16A34A;font-weight:800}
+.tdash-assignment-table td:nth-child(10){color:#D97706;font-weight:800}
+.tdash-assignment-table td:nth-child(11){color:#DC2626;font-weight:800}
+.tdash-assignment-table td:nth-child(15){color:#7C3AED;font-weight:800}
+.tdash-assignment-table td:nth-child(16),.tdash-assignment-table td:nth-child(17){color:#16A34A;font-weight:800}
+.tdash-detail-table th{background:#F5F8FC;color:#64748B;border-bottom:1px solid #DCE5F1}
+.tdash-detail-table td{color:#334155}
+.tdash-modal{border-color:#DCE5F1;border-radius:20px}
+.tdash-modal-header{background:linear-gradient(115deg,#fff 0%,#FFFCF8 100%)}
+.tdash-modal-header h2{color:#173F78}
+.tdash-modal-body{background:#fff}
+@media(max-width:600px){
+ .tdash-header{min-height:0;padding:18px 16px;border-radius:17px}
+ .tdash-header h1{font-size:24px}
+ .tdash-header p{font-size:12px}
+ .tdash-filter-panel{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;border-radius:15px}
+ .tdash-filter-footer{align-items:flex-start;flex-direction:column}
+ .tdash-filter-footer button{align-self:flex-end}
+ .tdash-filter-custom{grid-column:1;flex-direction:column}
+ .tdash-filter-custom label{min-width:0}
+ /* Mobile-only compact sticky identity columns; tablet/desktop retain V4 widths. */
+ .tdash-assignment-table th:first-child,.tdash-assignment-table td:first-child{width:56px;min-width:56px;max-width:56px;padding-left:6px;padding-right:6px}
+ .tdash-assignment-table th:nth-child(2),.tdash-assignment-table td:nth-child(2){width:54px;min-width:54px;max-width:54px;padding-left:6px;padding-right:6px}
+ .tdash-assignment-table th:nth-child(3),.tdash-assignment-table td:nth-child(3){width:88px;min-width:88px;max-width:88px;padding-left:6px;padding-right:6px}
+ .tdash-sticky-two{left:56px}
+ .tdash-sticky-three{left:110px}
+}
