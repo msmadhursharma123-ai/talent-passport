@@ -8,6 +8,8 @@ import TeacherSidebar from "./TeacherSidebar";
 import PortalManual from "../../components/portalManual/PortalManual";
 
 import TeacherHome from "./TeacherHome";
+import TeacherDashboardPage from "../../domains/teacherDashboard/pages/TeacherDashboardPage";
+import TeacherDailyDoubtAcknowledgement from "../../domains/teacherIntelligence/components/TeacherDailyDoubtAcknowledgement";
 import LearningEvidencePanel from "../../domains/learningEvidenceEngine/components/LearningEvidencePanel";
 
 import TeacherDailyLogPage from "../../domains/teacherIntelligence/pages/TeacherDailyLogPage";
@@ -134,7 +136,8 @@ export default function TeacherLayout({ onLogout }: Props) {
   }
 
   const activePageEnabled =
-    enabledTabs.includes(activePage);
+    enabledTabs.includes(activePage) ||
+    (activePage === "feedback" && enabledTabs.includes("dashboard"));
 
   return (
     <AcademicYearProvider showSelector={false}>
@@ -249,7 +252,8 @@ export default function TeacherLayout({ onLogout }: Props) {
               </div>
             ) : (
               <>
-                {activePage === "dashboard" && <TeacherHome />}
+                {activePage === "dashboard" && <TeacherDashboardPage />}
+                {activePage === "feedback" && <TeacherHome />}
                 {activePage === "learning-evidence" && <LearningEvidencePanel mode="teacher" />}
                 {activePage === "daily-log" && <TeacherDailyLogPage />}
                 {activePage === "teaching-journal" && <TeachingJournalPage />}
@@ -266,6 +270,7 @@ export default function TeacherLayout({ onLogout }: Props) {
           </main>
         </div>
       </div>
+      {enabledTabs.includes("dashboard") ? <TeacherDailyDoubtAcknowledgement /> : null}
       <PortalManual role="teacher" activePage={activePage} />
       </>
     </AcademicYearProvider>

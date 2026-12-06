@@ -16,6 +16,11 @@ export default function TeacherSidebar({
       icon: "◇",
     },
     {
+      id: "feedback",
+      label: "Feedback",
+      icon: "◉",
+    },
+    {
       id: "daily-log",
       label: "Daily Log",
       icon: "○",
@@ -170,7 +175,7 @@ export default function TeacherSidebar({
           gap: 7,
         }}
       >
-        {items.filter(item => !enabledPages || enabledPages.includes(item.id)).map((item) => {
+        {items.filter(item => !enabledPages || enabledPages.includes(item.id) || (item.id === "feedback" && enabledPages.includes("dashboard"))).map((item) => {
           const isActive = activePage === item.id;
 
           return (

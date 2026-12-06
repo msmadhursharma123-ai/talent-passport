@@ -36,6 +36,7 @@ const ACTIVE_HINTS: Record<PortalManualRole, Record<string, string[]>> = {
   },
   teacher: {
     dashboard: ["dashboard"],
+    feedback: ["feedback"],
     "daily-log": ["daily-log", "daily-log-dialog"],
     "teaching-journal": ["teaching-journal"],
     "exam-preparation": ["exam-preparation"],

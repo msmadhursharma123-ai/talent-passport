@@ -27,7 +27,6 @@ import {
   getLectureFeedbackRadarFast,
 } from "../../domains/teacherIntelligence/repository/TeacherFeedbackAnalyticsRepository";
 
-import TeacherDailyDoubtAcknowledgement from "../../domains/teacherIntelligence/components/TeacherDailyDoubtAcknowledgement";
 import TeacherPendingDoubtLedger from "../../domains/teacherIntelligence/components/TeacherPendingDoubtLedger";
 import StudentLearningIntelligence from "../../domains/teacherIntelligence/components/StudentLearningIntelligence";
 
@@ -606,7 +605,6 @@ const classroomColumns =
         />
       </div> : null}
 
-      <TeacherDailyDoubtAcknowledgement />
       <style>{`
         /* MOBILE/TABLET ONLY. Desktop remains exactly as existing inline styles. */
         .teacher-home-swipe-cue { display: none; }
