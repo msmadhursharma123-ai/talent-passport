@@ -100,24 +100,28 @@ let cachedLectureLogsPromise: Promise<any[]> | null = null;
    the rest of the repository to batch the database work.
 ============================================================ */
 
-async function getStudentAcademicContext(): Promise<StudentAcademicContext | null> {
+async function getStudentAcademicContext(strict = false): Promise<StudentAcademicContext | null> {
   const supabase = getSupabaseClient();
-  if (!supabase) return null;
+  if (!supabase) {
+    if (strict) throw new Error("Student context could not be loaded: Supabase is not configured.");
+    return null;
+  }
 
   const identity = requireIdentity();
 
   if (
+    !strict &&
     cachedContext &&
     cachedContextStudentUuid === identity.studentUuid
   ) {
     return cachedContext;
   }
 
-  if (cachedContextPromise) {
+  if (cachedContextPromise && !strict) {
     return await cachedContextPromise;
   }
 
-  cachedContextPromise = (async () => {
+  const loadContext = async () => {
     const { data: student, error: studentError } = await (supabase as any)
       .from("students_master")
       .select("student_uuid,school_uuid,school_name,class_name,section_name")
@@ -126,6 +130,7 @@ async function getStudentAcademicContext(): Promise<StudentAcademicContext | nul
 
     if (studentError || !student) {
       console.error("STUDENT FETCH ERROR", studentError);
+      if (strict) throw new Error(`Student context could not be loaded: ${studentError?.message ?? "student profile was not found."}`);
       return null;
     }
 
@@ -140,6 +145,7 @@ async function getStudentAcademicContext(): Promise<StudentAcademicContext | nul
 
       if (schoolError || !school) {
         console.error("SCHOOL FETCH ERROR", schoolError);
+        if (strict) throw new Error(`Student school context could not be loaded: ${schoolError?.message ?? "school record was not found."}`);
         return null;
       }
 
@@ -148,21 +154,31 @@ async function getStudentAcademicContext(): Promise<StudentAcademicContext | nul
 
     if (!schoolUuid) {
       console.error("STUDENT SCHOOL UUID MISSING");
+      if (strict) throw new Error("Student context could not be loaded: school UUID is missing.");
       return null;
     }
 
-    cachedContext = {
+    const context: StudentAcademicContext = {
       studentUuid: identity.studentUuid,
       schoolUuid: String(schoolUuid),
       schoolName: student.school_name ?? "",
       className: student.class_name ?? "",
       sectionName: student.section_name ?? "",
     };
-    cachedContextStudentUuid = identity.studentUuid;
 
-    return cachedContext;
-  })();
+    // Strict feature reads are isolated from the legacy shared cache. A
+    // Chapter Breakdown refresh must never seed or replace another portal
+    // consumer's cached student context.
+    if (!strict) {
+      cachedContext = context;
+      cachedContextStudentUuid = identity.studentUuid;
+    }
 
+    return context;
+  };
+
+  if (strict) return await loadContext();
+  cachedContextPromise = loadContext();
   try {
     return await cachedContextPromise;
   } finally {
@@ -171,22 +187,26 @@ async function getStudentAcademicContext(): Promise<StudentAcademicContext | nul
 }
 
 async function getStudentAssignments(
-  context: StudentAcademicContext
+  context: StudentAcademicContext,
+  strict = false
 ) {
   const supabase = getSupabaseClient();
-  if (!supabase) return [];
+  if (!supabase) {
+    if (strict) throw new Error("Student assignments could not be loaded: Supabase is not configured.");
+    return [];
+  }
 
   const cacheKey = `${context.schoolUuid}|${context.className}|${context.sectionName}`;
 
-  if (cachedAssignments && cachedAssignmentsKey === cacheKey) {
+  if (!strict && cachedAssignments && cachedAssignmentsKey === cacheKey) {
     return cachedAssignments;
   }
 
-  if (cachedAssignmentsPromise) {
+  if (cachedAssignmentsPromise && !strict) {
     return await cachedAssignmentsPromise;
   }
 
-  cachedAssignmentsPromise = (async () => {
+  const loadAssignments = async () => {
     const { data, error } = await (supabase as any)
       .from("teacher_classroom_assignments")
       .select(ASSIGNMENT_SELECT)
@@ -197,15 +217,24 @@ async function getStudentAssignments(
 
     if (error) {
       console.error("ASSIGNMENT FETCH ERROR", error);
+      if (strict) throw new Error(`Student assignments could not be loaded: ${error.message}`);
       return [];
     }
 
-    cachedAssignments = data ?? [];
-    cachedAssignmentsKey = cacheKey;
+    const assignments = data ?? [];
 
-    return cachedAssignments;
-  })();
+    // Keep opt-in strict reads independent of the legacy shared assignment
+    // cache; only the original non-strict path may populate it.
+    if (!strict) {
+      cachedAssignments = assignments;
+      cachedAssignmentsKey = cacheKey;
+    }
 
+    return assignments;
+  };
+
+  if (strict) return await loadAssignments();
+  cachedAssignmentsPromise = loadAssignments();
   try {
     return await cachedAssignmentsPromise;
   } finally {
@@ -322,13 +351,21 @@ async function enrichLogsWithTeacherNames(
 ============================================================ */
 
 export async function getStudentDailyLectureLogs(
-  forceRefresh = false
+  forceRefresh = false,
+  options: { strict?: boolean } = {},
 ) {
+  const strict = options.strict === true;
   const supabase = getSupabaseClient();
-  if (!supabase) return [];
+  if (!supabase) {
+    if (strict) throw new Error("Student lesson records could not be loaded: Supabase is not configured.");
+    return [];
+  }
 
-  const context = await getStudentAcademicContext();
-  if (!context) return [];
+  const context = await getStudentAcademicContext(strict);
+  if (!context) {
+    if (strict) throw new Error("Student lesson records could not be loaded: student context is unavailable.");
+    return [];
+  }
 
   if (
     !forceRefresh &&
@@ -338,15 +375,17 @@ export async function getStudentDailyLectureLogs(
     return cachedLectureLogs;
   }
 
-  if (cachedLectureLogsPromise) {
+  if (cachedLectureLogsPromise && !strict) {
     return await cachedLectureLogsPromise;
   }
 
-  cachedLectureLogsPromise = (async () => {
-    const assignments = await getStudentAssignments(context);
+  const loadLectureLogs = async () => {
+    const assignments = await getStudentAssignments(context, strict);
     if (assignments.length === 0) {
-      cachedLectureLogs = [];
-      cachedLectureLogsStudentUuid = context.studentUuid;
+      if (!strict) {
+        cachedLectureLogs = [];
+        cachedLectureLogsStudentUuid = context.studentUuid;
+      }
       return [];
     }
 
@@ -362,6 +401,7 @@ export async function getStudentDailyLectureLogs(
 
     if (logsError) {
       console.error("LECTURE LOG FETCH ERROR", logsError);
+      if (strict) throw new Error(`Student lesson records could not be loaded: ${logsError.message}`);
       return [];
     }
 
@@ -371,12 +411,17 @@ export async function getStudentDailyLectureLogs(
       context.schoolName
     );
 
-    cachedLectureLogs = enrichedLogs;
-    cachedLectureLogsStudentUuid = context.studentUuid;
+    // Strict feature reads never seed or overwrite the legacy lesson cache.
+    if (!strict) {
+      cachedLectureLogs = enrichedLogs;
+      cachedLectureLogsStudentUuid = context.studentUuid;
+    }
 
     return enrichedLogs;
-  })();
+  };
 
+  if (strict) return await loadLectureLogs();
+  cachedLectureLogsPromise = loadLectureLogs();
   try {
     return await cachedLectureLogsPromise;
   } finally {

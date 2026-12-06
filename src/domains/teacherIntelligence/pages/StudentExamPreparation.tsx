@@ -19,6 +19,7 @@ import {
   buildExamPreparationRange,
 } from "../../examPreparationIntelligence/canonical/ExamPreparationDate";
 import StudentReraiseDoubtModal from "../../studentDoubtReraise/components/StudentReraiseDoubtModal";
+import StudentChapterBreakdown from "../../studentChapterBreakdown/components/StudentChapterBreakdown";
 import StudentResolveRaisedDoubtModal from "../../studentExamRaisedDoubtResolution/components/StudentResolveRaisedDoubtModal";
 import {
   getStudentReraiseMarkerSet,
@@ -180,6 +181,8 @@ export default function StudentExamPreparation() {
   const customRangeInvalid =
     timeFilter === "CUSTOM" &&
     Boolean(customStart && customEnd && customStart > customEnd);
+  const chapterRange = buildDateRange(timeFilter, customStart, customEnd);
+  const chapterFilterKey = [selectedSubject, timeFilter, customStart, customEnd].join("|");
 
   function isReraised(subjectName: string, topicName: string, subtopicName: string) {
     return reraiseMarkerSet.has(
@@ -440,6 +443,14 @@ export default function StudentExamPreparation() {
           </tbody>
         </table>
       </div>
+
+      <StudentChapterBreakdown
+        subjectName={selectedSubject}
+        startDate={chapterRange?.startDate}
+        endDateExclusive={chapterRange?.endDateExclusive}
+        filterKey={chapterFilterKey}
+        valid={!customRangeInvalid && Boolean(chapterRange)}
+      />
     </div>
   );
 }
