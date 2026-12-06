@@ -50,6 +50,8 @@ export default function TeacherDashboardPage() {
     return { assignmentUuid: assignmentFilter === "ALL" ? null : assignmentFilter, startDate, endDate };
   }, [assignmentFilter, rangeMode, customStart, customEnd]);
   const [snapshot, setSnapshot] = useState<TeacherDashboardSnapshot | null>(null);
+  const snapshotCriteriaKey = useRef<string | null>(null);
+  const currentCriteriaKey = useMemo(() => JSON.stringify({ periodMode, academicYearId: periodMode === "CURRENT_ACADEMIC_YEAR" ? currentAcademicYear?.id ?? null : null, assignmentUuid: dashboardFilters.assignmentUuid, startDate: dashboardFilters.startDate, endDate: dashboardFilters.endDate }), [periodMode, currentAcademicYear?.id, dashboardFilters]);
   // Keep the last successful snapshot available during transient refresh failures.
   // This also keeps the Realtime/polling subscription alive while a retry is pending.
   const snapshotRef = useRef<TeacherDashboardSnapshot | null>(null);
@@ -66,8 +68,6 @@ export default function TeacherDashboardPage() {
   const invalidateSnapshotForCriteriaChange = useCallback(() => {
     requestId.current += 1;
     loadingRef.current = false;
-    snapshotRef.current = null;
-    setSnapshot(null);
     setError(null);
     setSelectedCard(null);
     setSelectedAssignment(null);
@@ -86,22 +86,25 @@ export default function TeacherDashboardPage() {
       }, dashboardFilters);
       if (request !== requestId.current) return;
       snapshotRef.current = result;
+      snapshotCriteriaKey.current = currentCriteriaKey;
       setSnapshot(result);
     } catch (cause: any) {
       if (request !== requestId.current) return;
       const detail = cause?.message ?? "Teacher Dashboard could not be loaded.";
-      if (snapshotRef.current) {
+      if (snapshotRef.current && snapshotCriteriaKey.current === currentCriteriaKey) {
         // Retain the last known-good data. The active snapshot keeps the
         // school-scoped Realtime channel and polling fallback mounted.
         setError(`Refresh failed. Showing the last successfully loaded data. ${detail}`);
       } else {
+        snapshotRef.current = null;
+        snapshotCriteriaKey.current = null;
         setSnapshot(null);
         setError(detail);
       }
     } finally {
       if (request === requestId.current) { loadingRef.current = false; setLoading(false); }
     }
-  }, [periodMode, currentAcademicYear?.id, dashboardFilters]);
+  }, [periodMode, currentAcademicYear?.id, dashboardFilters, currentCriteriaKey]);
 
   useEffect(() => {
     void refresh();
@@ -187,12 +190,10 @@ export default function TeacherDashboardPage() {
 
   const changePeriodMode = useCallback((nextMode: TeacherDashboardPeriodMode) => {
     if (nextMode === periodMode) return;
-    // Invalidate any request for the previous period and clear its snapshot
-    // before the new period label/data can be displayed together.
+    // Invalidate any request for the previous period. Keep the previous
+    // dashboard visible under a preparing indicator until the new snapshot arrives.
     requestId.current += 1;
     loadingRef.current = false;
-    snapshotRef.current = null;
-    setSnapshot(null);
     setError(null);
     setSelectedCard(null);
     setSelectedAssignment(null);
@@ -244,11 +245,12 @@ export default function TeacherDashboardPage() {
 
       {error ? <div className="tdash-state tdash-error"><strong>{snapshot ? "Dashboard refresh issue" : "Dashboard data unavailable"}</strong><span>{error}</span><button type="button" onClick={() => void refresh()}>Retry</button></div> : null}
       {loading && !snapshot ? <div className="tdash-state">Loading your teaching overview…</div> : null}
+      {loading && snapshot ? <div className="tdash-preparing" role="status" aria-live="polite"><span className="tdash-preparing-spinner" aria-hidden="true" />Preparing the data for your selected filters…</div> : null}
       {!loading && !error && snapshot && snapshot.assignments.length === 0 ? <div className="tdash-state">No teacher assignments were found for this period.</div> : null}
 
       <div className="tdash-card-grid" aria-busy={loading}>
         {cards.map((card) => (
-          <button type="button" key={card.key} className="tdash-card" onClick={() => setSelectedCard(card.key)} disabled={!snapshot}>
+          <button type="button" key={card.key} className={`tdash-card tdash-card-${({students:"orange",logs:"blue",doubts:"green",closure:"purple",topics:"orange",subtopics:"blue",lessons:"green",worksheets:"purple",unitTests:"orange",examPapers:"blue"} as Record<CardKey,string>)[card.key]}`} onClick={() => setSelectedCard(card.key)} disabled={!snapshot || loading}>
             <span className="tdash-card-icon" aria-hidden="true">{card.icon}</span>
             <span className="tdash-card-copy"><span className="tdash-card-title">{card.title}</span><strong>{displayNumber(card.value, card.format)}</strong><small>{card.subtitle}</small></span>
             <span className="tdash-card-arrow" aria-hidden="true">↗</span>
@@ -276,12 +278,12 @@ export default function TeacherDashboardPage() {
               <label>From <input type="date" value={customStart} max={customEnd || undefined} onChange={(event) => changeCustomStart(event.target.value)} /></label>
               <label>To <input type="date" value={customEnd} min={customStart || undefined} onChange={(event) => changeCustomEnd(event.target.value)} /></label>
             </div> : null}
-            <div className="tdash-filter-footer"><span>{snapshot.assignments.length} assignment rows match the current filters.</span>
+            <div className="tdash-filter-footer"><span>{loading ? "Preparing assignment rows for the selected filters…" : `${snapshot.assignments.length} assignment rows match the current filters.`}</span>
               <button type="button" onClick={clearDashboardFilters}>Clear filters</button>
             </div>
           </section>
           <section className="tdash-table-section">
-            <div className="tdash-section-heading"><div><h2>Teacher Assignment Overview</h2><p>One row per assigned class, section and subject. Select a row for chapter-level details.</p></div><span>{snapshot.assignments.length} assignments</span></div>
+            <div className="tdash-section-heading"><div><h2>Teacher Assignment Overview</h2><p>One row per assigned class, section and subject. Select a row for chapter-level details.</p></div><span>{loading ? "Preparing…" : `${snapshot.assignments.length} assignments`}</span></div>
             <div className="tdash-table-scroll" role="region" aria-label="Teacher assignment overview table" tabIndex={0}>
               <table className="tdash-assignment-table">
                 <thead><tr>
@@ -290,7 +292,7 @@ export default function TeacherDashboardPage() {
                 </tr></thead>
                 <tbody>
                   {snapshot.assignments.map((row) => (
-                    <tr key={row.assignmentUuid} onClick={() => setSelectedAssignment(row)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedAssignment(row); } }} aria-label={`View chapter details for ${assignmentLabel(row)}`}>
+                    <tr key={row.assignmentUuid} onClick={() => { if (!loading) setSelectedAssignment(row); }} tabIndex={loading ? -1 : 0} aria-disabled={loading} onKeyDown={(event) => { if (!loading && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSelectedAssignment(row); } }} aria-label={`View chapter details for ${assignmentLabel(row)}`}>
                       <td className="tdash-sticky-col tdash-sticky-one">{row.className}</td><td className="tdash-sticky-col tdash-sticky-two">{row.sectionName}</td><td className="tdash-sticky-col tdash-sticky-three">{row.subjectName}</td>
                       <td>{row.teacherName}</td><td>{displayNumber(row.subtopicsTaught)}</td><td>{displayNumber(row.topicsTaught)}</td><td>{displayNumber(row.totalStudents)}</td><td>{displayNumber(row.responseRate, "percent")}</td><td>{displayNumber(row.understandingRate, "percent")}</td><td>{displayNumber(row.partialUnderstandingRate, "percent")}</td><td>{displayNumber(row.didntUnderstandRate, "percent")}</td><td>{displayNumber(row.doubtsRaised)}</td><td>{displayNumber(row.doubtsResolved)}</td><td>{displayNumber(row.activeDoubts)}</td><td>{displayNumber(row.doubtRate, "percent")}</td><td>{displayNumber(row.doubtClosureRate, "percent")}</td><td>{displayNumber(row.classHealthPercentage, "percent")}</td>
                     </tr>
@@ -300,12 +302,11 @@ export default function TeacherDashboardPage() {
             </div>
             <div className="tdash-table-hint">Scroll horizontally to view all metrics. The first three assignment columns remain visible.</div>
           </section>
-          {snapshot.sourceStatus.warnings.length ? <div className="tdash-warnings"><strong>Data notes</strong>{snapshot.sourceStatus.warnings.map((warning, index) => <p key={`${index}-${warning}`}>{warning}</p>)}</div> : null}
         </>
       ) : null}
 
-      {selectedCard && snapshot ? <CardDetailModal cardKey={selectedCard} snapshot={snapshot} onClose={() => setSelectedCard(null)} /> : null}
-      {selectedAssignment && snapshot ? <ChapterDetailModal assignment={selectedAssignment} rows={snapshot.chaptersByAssignment[selectedAssignment.assignmentUuid] ?? []} unassignedDoubts={snapshot.unassignedChapterDoubtsByAssignment[selectedAssignment.assignmentUuid] ?? null} onClose={() => setSelectedAssignment(null)} /> : null}
+      {selectedCard && snapshot && !loading ? <CardDetailModal cardKey={selectedCard} snapshot={snapshot} onClose={() => setSelectedCard(null)} /> : null}
+      {selectedAssignment && snapshot && !loading ? <ChapterDetailModal assignment={selectedAssignment} rows={snapshot.chaptersByAssignment[selectedAssignment.assignmentUuid] ?? []} unassignedDoubts={snapshot.unassignedChapterDoubtsByAssignment[selectedAssignment.assignmentUuid] ?? null} onClose={() => setSelectedAssignment(null)} /> : null}
     </div>
   );
 }

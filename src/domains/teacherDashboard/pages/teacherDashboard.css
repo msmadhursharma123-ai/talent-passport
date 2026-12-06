@@ -137,3 +137,34 @@
  .tdash-sticky-two{left:56px}
  .tdash-sticky-three{left:110px}
 }
+
+
+/* Phase 4 UI V1: School Overview-inspired metric card tones. */
+.tdash-card{overflow:hidden}
+.tdash-card:after{content:"";position:absolute;right:-22px;top:-22px;width:72px;height:72px;border-radius:50%;pointer-events:none}
+.tdash-card-orange{border-color:#ffc797;background:#fffaf5}
+.tdash-card-blue{border-color:#bcd3ff;background:#f5f8ff}
+.tdash-card-green{border-color:#b7e8c7;background:#f4fff7}
+.tdash-card-purple{border-color:#d9c7ff;background:#faf7ff}
+.tdash-card-orange:after{background:rgba(255,101,8,.075)}
+.tdash-card-blue:after{background:rgba(59,130,246,.075)}
+.tdash-card-green:after{background:rgba(34,197,94,.075)}
+.tdash-card-purple:after{background:rgba(168,85,247,.075)}
+.tdash-card-icon{position:relative;z-index:1}
+.tdash-card-copy{position:relative;z-index:1}
+.tdash-card-arrow{z-index:1}
+.tdash-card-orange .tdash-card-icon{border-color:#ffc797;background:#fff1e5;color:#e85400}
+.tdash-card-blue .tdash-card-icon{border-color:#bcd3ff;background:#eaf1ff;color:#2563eb}
+.tdash-card-green .tdash-card-icon{border-color:#b7e8c7;background:#e9f9ef;color:#15803d}
+.tdash-card-purple .tdash-card-icon{border-color:#d9c7ff;background:#f2eaff;color:#7c3aed}
+
+/* School Overview-style colored table header. */
+.tdash-assignment-table th{background:#143B73;color:#fff;text-transform:uppercase;letter-spacing:.04em}
+.tdash-assignment-table th.tdash-sticky-col{background:#143B73!important;color:#fff}
+.tdash-assignment-table th:first-child{border-top-left-radius:0}
+.tdash-preparing{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:11px 14px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:800}
+.tdash-preparing-spinner{width:15px;height:15px;flex:0 0 15px;border:2px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:tdash-spin .75s linear infinite}
+@keyframes tdash-spin{to{transform:rotate(360deg)}}
+
+/* Phase 4 UI V3: prevent opening stale-snapshot details while new filters are preparing. */
+.tdash-assignment-table tbody tr[aria-disabled="true"]{cursor:wait}
