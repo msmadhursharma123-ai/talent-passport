@@ -42,3 +42,104 @@
 .scholarship-report-table{min-width:1680px}
 @media(max-width:900px){.scholarship-editor,.scholarship-selection,.scholarship-preview,.scholarship-saved-reports,.scholarship-coupon-report{padding:15px}.scholarship-duration{align-items:stretch}.scholarship-duration>strong{width:100%}.scholarship-month-count{align-self:center}.scholarship-select-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.scholarship-heading{gap:10px}.scholarship-pencil{width:40px;height:40px;flex-basis:40px}.scholarship-editor,.scholarship-selection,.scholarship-preview,.scholarship-saved-reports,.scholarship-coupon-report{padding:12px;border-radius:12px}.scholarship-duration{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.scholarship-duration>strong,.scholarship-month-count{grid-column:1/-1}.scholarship-duration label select{width:100%}.scholarship-fee-table{min-width:1600px}.scholarship-fee-table th,.scholarship-fee-table td{padding:8px 7px}.scholarship-coupon-report{display:block}.scholarship-code-display strong{font-size:20px}.scholarship-preview-heading{display:block}.scholarship-editor-actions button{flex:1}}
+
+/* V30 responsive fee presentation, quarterly plan and parent document checklist. */
+.scholarship-class-fee-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.scholarship-class-fee-card{min-width:0;padding:15px;border:1px solid #DCE7F5;border-radius:15px;background:linear-gradient(145deg,#FFFFFF 0%,#F7FAFF 100%)}
+.scholarship-class-fee-card h4{margin:0 0 12px;color:#143B73;font-size:15px;font-weight:900}
+.scholarship-presentation-stack{display:grid;gap:16px;margin-top:14px}
+.scholarship-finance-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);align-items:stretch;gap:16px}
+.scholarship-finance-card{min-width:0;padding:16px;border:1px solid #D9E5F4;border-radius:16px;background:linear-gradient(145deg,#FFFFFF 0%,#F6F9FF 100%);box-shadow:0 7px 22px rgba(31,70,120,.07)}
+.scholarship-finance-card-heading{display:flex;align-items:center;gap:11px;margin-bottom:14px}
+.scholarship-finance-card-heading>div{min-width:0}
+.scholarship-finance-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:linear-gradient(135deg,#DBEAFE,#EDE9FE);color:#1D4ED8;font-size:22px;font-weight:900}
+.scholarship-finance-icon.quarter{background:linear-gradient(135deg,#D1FAE5,#CCFBF1);color:#047857}
+.scholarship-finance-kicker{display:block;color:#B7791F;font-size:9px;font-weight:900;letter-spacing:.13em}
+.scholarship-finance-card-heading h4,.scholarship-documents-card h4{margin:3px 0;color:#143B73;font-size:16px;font-weight:900}
+.scholarship-finance-card-heading p,.scholarship-documents-card header p{margin:3px 0 0;color:#64748B;font-size:11px;line-height:1.45}
+.scholarship-vertical-table-wrap{width:100%;overflow-x:auto;border:1px solid #DCE6F2;border-radius:11px;background:#fff;-webkit-overflow-scrolling:touch}
+.scholarship-vertical-table{width:100%;min-width:390px;border-collapse:separate;border-spacing:0;font-size:12px}
+.scholarship-vertical-table th,.scholarship-vertical-table td{padding:10px 11px;border-bottom:1px solid #E8EEF6;text-align:left;vertical-align:middle}
+.scholarship-vertical-table thead th{background:#EAF2FF;color:#23466F;font-size:10px;font-weight:900;letter-spacing:.02em}
+.scholarship-vertical-table tbody th{width:43%;color:#334155;font-weight:700}
+.scholarship-vertical-table tbody td{color:#1E3A5F;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scholarship-vertical-table tbody tr:nth-child(even){background:#F8FAFD}
+.scholarship-vertical-table tbody tr.is-discount{background:#FFF7ED}
+.scholarship-vertical-table tbody tr.is-discount th,.scholarship-vertical-table tbody tr.is-discount td{color:#B45309}
+.scholarship-vertical-table .scholarship-fee-total th,.scholarship-vertical-table .scholarship-fee-total td{border-top:2px solid #C7D9F2;border-bottom:0;background:#EAF2FF;color:#143B73;font-weight:950}
+.scholarship-editor-table{min-width:0}
+.scholarship-editor-table th:first-child{width:42%}
+.scholarship-editor-table td input{width:100%;min-width:80px;box-sizing:border-box;min-height:34px;padding:6px 8px;border:1px solid #C9D7E8;border-radius:8px;background:#fff;color:#173B68;font:inherit;font-size:12px;font-weight:700}
+.scholarship-editor-table td input:disabled{border-color:transparent;background:transparent;color:#334155}
+.scholarship-quarter-table{min-width:350px}
+.scholarship-quarter-table tbody th{width:42%}
+.scholarship-quarter-pill{display:inline-grid;place-items:center;width:25px;height:25px;margin-right:5px;border-radius:8px;background:#D1FAE5;color:#047857;font-size:10px;font-weight:950}
+.scholarship-due-date{display:inline-block;padding:6px 8px;border-radius:8px;background:#ECFDF5;color:#047857;font-size:10px;font-weight:900;white-space:nowrap}
+.scholarship-quarter-table tfoot th,.scholarship-quarter-table tfoot td{padding:11px;background:#E7F8F1;color:#065F46;font-weight:950}
+.scholarship-finance-footnote{margin:9px 2px 0;color:#718096;font-size:10px;line-height:1.5}
+.scholarship-preview-benefit{display:flex;justify-content:flex-end;margin:0 0 8px}
+.scholarship-preview-benefit .scholarship-benefit-editor{padding:9px 12px;border:1px solid #FED7AA;border-radius:10px;background:#FFF7ED}
+.scholarship-documents-card{padding:18px;border:1px solid #F5D9A8;border-radius:16px;background:linear-gradient(135deg,#FFFBEB 0%,#FFF7ED 52%,#FFF 100%);box-shadow:0 7px 22px rgba(180,110,25,.07)}
+.scholarship-documents-card header{display:flex;align-items:center;gap:11px;margin-bottom:14px}
+.scholarship-documents-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#FDE68A;color:#92400E;font-size:20px;font-weight:900}
+.scholarship-documents-card ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;margin:0;padding:0;list-style:none}
+.scholarship-documents-card li{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:10px;border:1px solid rgba(245,158,11,.18);border-radius:10px;background:rgba(255,255,255,.82)}
+.scholarship-documents-card li>span{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:8px;background:#FEF3C7;color:#92400E;font-size:10px;font-weight:950}
+.scholarship-documents-card li p{margin:2px 0 0;color:#59452C;font-size:11px;font-weight:650;line-height:1.45}
+.scholarship-coupon-report{position:relative;overflow:hidden;border-color:#C8DDF7;background:radial-gradient(circle at 92% 8%,rgba(167,139,250,.20),transparent 34%),linear-gradient(120deg,#F0F7FF 0%,#F5F3FF 52%,#ECFDF5 100%);box-shadow:0 10px 28px rgba(37,80,140,.09)}
+.scholarship-coupon-report:before{position:absolute;inset:0 auto 0 0;width:5px;background:linear-gradient(180deg,#2563EB,#7C3AED,#10B981);content:""}
+.scholarship-coupon-report>div:first-child{position:relative;z-index:1}
+.scholarship-coupon-report h2{font-size:21px}
+.scholarship-coupon-report .scholarship-code-display{position:relative;z-index:1;border-color:#B9D5F5;background:linear-gradient(135deg,#FFFFFF,#EAF3FF);box-shadow:0 5px 16px rgba(37,99,235,.08)}
+.scholarship-code-display strong{overflow-wrap:anywhere}
+.scholarship-saved-report{padding:17px;border-color:#D8E4F2;background:linear-gradient(180deg,#FFFFFF,#FBFDFF);box-shadow:0 5px 18px rgba(15,48,88,.045)}
+.scholarship-saved-report>header{align-items:center;padding:0 0 12px;border-bottom:1px solid #E7EEF7}
+.scholarship-saved-report>header>strong{padding:8px 12px;border:1px solid #BFDBFE;border-radius:10px;background:#EFF6FF;color:#174780;font-size:18px;font-variant-numeric:tabular-nums}
+.scholarship-saved-report>p{margin:10px 0;color:#64748B;font-size:11px}
+@media(max-width:900px){
+ .scholarship-class-fee-grid{grid-template-columns:1fr}
+ .scholarship-finance-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px}
+ .scholarship-finance-card{padding:12px}
+ .scholarship-vertical-table{min-width:350px}
+ .scholarship-quarter-table{min-width:320px}
+}
+@media(max-width:640px){
+ .scholarship-finance-layout{grid-template-columns:minmax(0,1fr)}
+ .scholarship-finance-card{padding:12px;border-radius:13px}
+ .scholarship-finance-card-heading h4,.scholarship-documents-card h4{font-size:15px}
+ .scholarship-vertical-table{min-width:0;font-size:11px}
+ .scholarship-vertical-table th,.scholarship-vertical-table td{padding:9px 7px}
+ .scholarship-vertical-table thead th{font-size:9px}
+ .scholarship-vertical-table tbody th{width:42%}
+ .scholarship-quarter-table{min-width:0}
+ .scholarship-due-date{padding:5px 6px;font-size:9px;white-space:normal}
+ .scholarship-documents-card{padding:13px}
+ .scholarship-documents-card ol{grid-template-columns:1fr;gap:7px}
+ .scholarship-documents-card li{padding:9px}
+ .scholarship-saved-report{padding:12px}
+ .scholarship-saved-report>header>strong{font-size:15px}
+ .scholarship-preview-benefit{justify-content:stretch}
+ .scholarship-preview-benefit .scholarship-benefit-editor{width:100%}
+}
+
+/* V33: align finance and parent-document card headings on tablet and desktop only. */
+@media (min-width:641px){
+  .scholarship-finance-card-heading>div,.scholarship-documents-card>header>div{text-align:left}
+}
+
+/* V34: override saved-report header distribution for Scholarship content headings. */
+/* The host saved-report rule applies justify-content:space-between to every nested header.
+   Keep the icon and heading copy together at the start of the row on tablet/desktop. */
+@media (min-width:641px){
+  .scholarship-saved-report .scholarship-finance-card-heading,
+  .scholarship-saved-report .scholarship-documents-card>header{
+    justify-content:flex-start;
+    text-align:left;
+  }
+  .scholarship-saved-report .scholarship-finance-card-heading>div,
+  .scholarship-saved-report .scholarship-documents-card>header>div{
+    flex:0 1 auto;
+    min-width:0;
+    text-align:left;
+  }
+}
