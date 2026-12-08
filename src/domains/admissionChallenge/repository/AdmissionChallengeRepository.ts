@@ -33,6 +33,14 @@ export async function findChallengeApplicants(search: string, cursor: { created_
   if (!pageRows.length) return { rows: [], hasMore: false, nextCursor: null, generation };
   const ids = pageRows.map((row: any) => row.applicant_uuid);
   const eligibleByApplicant = new Map<string, string>();
+  const completedApplicants = new Set<string>();
+  const { data: completedRuns, error: completedError } = await db.from("admission_challenge_runs")
+    .select("applicant_uuid")
+    .eq("school_uuid", schoolUuid)
+    .eq("run_status", "completed")
+    .in("applicant_uuid", ids);
+  if (completedError) throw new Error(completedError.message || "Unable to verify completed assessments.");
+  for (const completed of completedRuns ?? []) completedApplicants.add(completed.applicant_uuid);
   // An unfinished Challenge run owns an immutable DNA snapshot. Keep that applicant
   // discoverable even if the source DNA report was later superseded or edited.
   // The start/resume RPC validates and returns the run-pinned snapshot authoritatively.
@@ -75,7 +83,11 @@ export async function findChallengeApplicants(search: string, cursor: { created_
     reportCursor = { report_version: Number(last.report_version), created_at: last.created_at, report_uuid: last.report_uuid };
   }
   const eligible: ApplicantChoice[] = pageRows.filter((row: any) => eligibleByApplicant.has(row.applicant_uuid))
-    .map((row: any) => ({ ...row, report_uuid: eligibleByApplicant.get(row.applicant_uuid)! }));
+    .map((row: any) => ({
+      ...row,
+      report_uuid: eligibleByApplicant.get(row.applicant_uuid)!,
+      assessment_completed: completedApplicants.has(row.applicant_uuid),
+    }));
   const last = pageRows[pageRows.length - 1];
   const nextCursor = hasMore && last ? { created_at: last.created_at, applicant_uuid: last.applicant_uuid, watermark: cursor?.watermark ?? pageRows[0].created_at } : null;
   return { rows: eligible, hasMore, nextCursor, generation };
@@ -116,9 +128,17 @@ export async function submitModule(runUuid: string, module: "six" | "academic", 
 
 function validChallengeReport(module: "six" | "academic", snapshot: any): boolean {
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return false;
-  if (module === "six") return snapshot.schemaVersion === "six-dimensions-report-v1" &&
-    snapshot.observationMode === "qualitative" && snapshot.responses && typeof snapshot.responses === "object" &&
-    snapshot.dimensionObservations && typeof snapshot.dimensionObservations === "object";
+  if (module === "six") {
+    const baseValid = (snapshot.schemaVersion === "six-dimensions-report-v1" || snapshot.schemaVersion === "six-dimensions-report-v2") &&
+      snapshot.responses && typeof snapshot.responses === "object" &&
+      snapshot.dimensionObservations && typeof snapshot.dimensionObservations === "object";
+    if (!baseValid) return false;
+    if (snapshot.schemaVersion === "six-dimensions-report-v1") return snapshot.observationMode === "qualitative";
+    return snapshot.observationMode === "reflective-rubric" && snapshot.dimensionScores && typeof snapshot.dimensionScores === "object" &&
+      Number.isFinite(snapshot.scorePercent) && snapshot.scorePercent >= 0 && snapshot.scorePercent <= 100 &&
+      Number.isInteger(snapshot.constructiveCount) && Number.isInteger(snapshot.developingCount) &&
+      Number.isInteger(snapshot.practiceCount) && snapshot.questionCount === 6;
+  }
   return snapshot.schemaVersion === "academic-challenge-report-v1" && Array.isArray(snapshot.reviewItems) &&
     Number.isInteger(snapshot.questionCount) && snapshot.questionCount > 0 &&
     Number.isInteger(snapshot.correctCount) && Number.isInteger(snapshot.unansweredCount);
@@ -164,5 +184,9 @@ export async function loadLatestChallengeHistoryReports(applicantUuid: string): 
     latestValidReportForModule(db, schoolUuid, applicantUuid, "six"),
     latestValidReportForModule(db, schoolUuid, applicantUuid, "academic"),
   ]);
-  return [six, academic].filter((row): row is ChallengeReport => row !== null);
+  const reports = [six, academic].filter((row): row is ChallengeReport => row !== null);
+  return Promise.all(reports.map(async row => ({
+    ...row,
+    dna_snapshot: await loadAdmissionReport(row.dna_report_uuid),
+  })));
 }

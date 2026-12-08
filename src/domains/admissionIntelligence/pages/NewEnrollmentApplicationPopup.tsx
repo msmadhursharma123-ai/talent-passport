@@ -132,7 +132,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
       </header>
       <nav className="admission-tabs" aria-label="Enrollment application sections">
         <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("dna");setHistoryReport(null);}}>New User DNA</button>
-        <button type="button" className={tab==="challenge"?"is-active":""} aria-selected={tab==="challenge"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("challenge");setHistoryReport(null);}}>Challenge</button>
+        <button type="button" className={tab==="challenge"?"is-active":""} aria-selected={tab==="challenge"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("challenge");setHistoryReport(null);}}>Student Health Analysis</button>
         <button type="button" className={tab==="ptm"?"is-active":""} aria-selected={tab==="ptm"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("ptm");setHistoryReport(null);}}>Parent Teacher Meeting</button>
         <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("history");setHistoryReport(null);}}>Application History</button>
       </nav>
@@ -193,7 +193,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
             </header>
             <div className="admission-report-modal-content">
               <ApplicantDNAReport report={historyReport.report} studentName={historyReport.row.student_name} admissionClass={historyReport.row.admission_class}/>
-              {historyReport.challenges.map(challenge=><ChallengeReportSection key={challenge.report_uuid} report={challenge} title={challenge.module==="six"?"Six Dimensions Challenge Report":"Academic Challenge Report"}/>)}
+              {historyReport.challenges.map(challenge=><ChallengeReportSection key={challenge.report_uuid} report={challenge} dnaSnapshot={challenge.dna_snapshot} title={challenge.module==="six"?"Six Dimensions Challenge Report":"Academic Challenge Report"}/>)}
             </div>
             <footer className="admission-report-modal-footer">
               <button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;setHistoryReport(null);}}>Close Report</button>

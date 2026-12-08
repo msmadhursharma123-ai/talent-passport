@@ -58,3 +58,63 @@
  .acw-question-visual svg{max-width:100%}
  .acw-report-graph-card .acw-radar-values{grid-template-columns:1fr 1fr}
 }
+
+
+/* V23: accessible profile selector and source-distinguished three-series radar */
+.acw-student-select {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #17345b;
+  font: inherit;
+}
+.acw-student-select:focus-visible {
+  outline: 3px solid rgba(37,99,235,.25);
+  outline-offset: 2px;
+}
+.acw-picker-hint { margin: 8px 0 0; color: #64748b; font-size: .88rem; }
+.acw-radar-series { fill-opacity: .12; stroke-width: 2.5; }
+.acw-radar-series.dna { fill: #2563eb; stroke: #2563eb; }
+.acw-radar-series.challenge { fill: #d97706; stroke: #d97706; stroke-dasharray: 5 3; }
+.acw-radar-series.combined { fill: #0f766e; stroke: #0f766e; stroke-width: 3; }
+.acw-radar-dot.dna { fill: #2563eb; }
+.acw-radar-dot.challenge { fill: #d97706; }
+.acw-radar-dot.combined { fill: #0f766e; }
+.acw-radar-legend { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+.acw-radar-legend.dna { background:#2563eb; }
+.acw-radar-legend.challenge { background:#d97706; }
+.acw-radar-legend.combined { background:#0f766e; }
+@media (max-width: 760px) {
+  .acw-student-select { min-height: 44px; font-size: 16px; }
+}
+
+/* V24: explicit completion notice for attempts to choose an already assessed profile */
+.acw-completed-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 10030;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 35, 60, .48);
+}
+.acw-completed-notice > div {
+  width: min(440px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid #dce5f0;
+  border-radius: 16px;
+  background: #fff;
+  color: #183653;
+  box-shadow: 0 20px 60px rgba(15, 35, 60, .22);
+}
+.acw-completed-notice p { color: #52677f; margin: 0; }
+@media (max-width: 640px) {
+  .acw-completed-notice > div { padding: 16px; }
+}

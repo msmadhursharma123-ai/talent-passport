@@ -1,9 +1,9 @@
 export type ChallengeModule = 'six' | 'academic';
 export type ChallengeTab = ChallengeModule;
-export type ApplicantChoice = { applicant_uuid:string; student_name:string; age:number; admission_class:string; created_at:string; report_uuid:string };
+export type ApplicantChoice = { applicant_uuid:string; student_name:string; age:number; admission_class:string; created_at:string; report_uuid:string; assessment_completed?:boolean };
 export type SixGame = { key:string; title:string; dimension:string; scenario:string; prompt:string; options:{id:string;label:string;feedback:string}[] };
 export type AcademicQuestion = { id:string; subject:string; kind:'mcq'|'one_word'|'fill_blank'|'true_false'; prompt:string; options?:string[]; difficulty:'foundation'|'core'|'advanced' };
-export type ChallengeReport = { report_uuid:string; run_uuid:string; applicant_uuid:string; dna_report_uuid:string; module:'six'|'academic'; report_version:number|string; report_snapshot:any; created_at:string };
+export type ChallengeReport = { report_uuid:string; run_uuid:string; applicant_uuid:string; dna_report_uuid:string; module:'six'|'academic'; report_version:number|string; report_snapshot:any; created_at:string; dna_snapshot?:any };
 export const CLASS_GROUPS = [
  {key:'1-3',label:'Classes 1–3',classes:['1st','2nd','3rd']},
  {key:'4-5',label:'Classes 4–5',classes:['4th','5th']},

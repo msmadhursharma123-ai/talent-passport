@@ -4,27 +4,40 @@ import { academicQuestions, sixGamesForGroup } from "../types/ChallengeContract"
 
 const DIMENSIONS = ["Leadership", "Collaboration", "Creativity", "Critical Thinking", "Confidence", "Communication"];
 
-function numericDimensionScores(_snapshot: any, dnaSnapshot?: any): Array<{ name: string; score: number }> {
-  // The graph is explicitly a linked-DNA indicator graph. Never substitute
-  // Challenge-derived values or unlinked historical scores for this source.
+function numericDimensionScores(snapshot: any, dnaSnapshot?: any): {
+  dna: Array<{ name: string; score: number }>;
+  challenge: Array<{ name: string; score: number }>;
+  combined: Array<{ name: string; score: number }>;
+} {
   const normalized = dnaSnapshot?.metrics?.normalizedScores;
+  const challenge = snapshot?.dimensionScores;
   const dnaKeys: Record<string, string> = {
-    Leadership: "Leadership",
-    Collaboration: "Collaboration",
-    Creativity: "Creativity",
-    "Critical Thinking": "CriticalThinking",
-    Confidence: "Confidence",
-    Communication: "Communication",
+    Leadership: "Leadership", Collaboration: "Collaboration", Creativity: "Creativity",
+    "Critical Thinking": "CriticalThinking", Confidence: "Confidence", Communication: "Communication",
   };
-  const valid = (raw: unknown): raw is number | string => {
-    if (typeof raw !== "number" && !(typeof raw === "string" && raw.trim() !== "")) return false;
+  const challengeKeys: Record<string, string> = {
+    Leadership: "leadership", Collaboration: "collaboration", Creativity: "creativity",
+    "Critical Thinking": "critical-thinking", Confidence: "confidence", Communication: "communication",
+  };
+  const valid = (raw: unknown): number | null => {
+    if (typeof raw !== "number" && !(typeof raw === "string" && raw.trim() !== "")) return null;
     const score = typeof raw === "number" ? raw : Number(raw);
-    return Number.isFinite(score) && score >= 0 && score <= 100;
+    return Number.isFinite(score) && score >= 0 && score <= 100 ? score : null;
   };
-  return DIMENSIONS.flatMap(name => {
-    const raw = normalized?.[dnaKeys[name]];
-    return valid(raw) ? [{ name, score: typeof raw === "number" ? raw : Number(raw) }] : [];
+  const dna = DIMENSIONS.flatMap(name => {
+    const score = valid(normalized?.[dnaKeys[name]]);
+    return score === null ? [] : [{ name, score }];
   });
+  const challengeScores = DIMENSIONS.flatMap(name => {
+    const score = valid(challenge?.[challengeKeys[name]]);
+    return score === null ? [] : [{ name, score }];
+  });
+  const combined = DIMENSIONS.flatMap(name => {
+    const d = dna.find(item => item.name === name)?.score;
+    const c = challengeScores.find(item => item.name === name)?.score;
+    return d === undefined || c === undefined ? [] : [{ name, score: Math.round((d + c) / 2) }];
+  });
+  return { dna, challenge: challengeScores, combined };
 }
 
 function QuestionIllustration({ subject }: { subject: string }) {
@@ -39,28 +52,24 @@ function QuestionIllustration({ subject }: { subject: string }) {
   </div>;
 }
 
-function SixDimensionRadar({ scores }: { scores: Array<{ name: string; score: number }> }) {
-  const center = 120;
-  const radius = 82;
-  const points = scores.map((item, index) => {
-    const angle = (-Math.PI / 2) + (index * Math.PI * 2 / scores.length);
-    const distance = radius * item.score / 100;
-    return { ...item, x: center + Math.cos(angle) * distance, y: center + Math.sin(angle) * distance,
-      ax: center + Math.cos(angle) * radius, ay: center + Math.sin(angle) * radius };
+function SixDimensionRadar({ series }: { series: Array<{ label: string; scores: Array<{ name: string; score: number }>; className: string }> }) {
+  const center = 120, radius = 78;
+  const complete = series.filter(item => item.scores.length === 6);
+  const pointsFor = (scores: Array<{name:string;score:number}>) => scores.map((item,index) => {
+    const angle=(-Math.PI/2)+(index*Math.PI*2/6), distance=radius*item.score/100;
+    return { ...item, x:center+Math.cos(angle)*distance, y:center+Math.sin(angle)*distance,
+      ax:center+Math.cos(angle)*radius, ay:center+Math.sin(angle)*radius };
   });
-  const polygon = points.map(point => `${point.x},${point.y}`).join(" ");
+  const axes = pointsFor(DIMENSIONS.map(name=>({name,score:0})));
   return <div className="acw-radar-wrap">
-    <svg viewBox="0 0 240 240" role="img" aria-label={`Six dimension radar chart: ${scores.map(item => `${item.name} ${item.score} out of 100`).join(", ")}`}>
-      {[0.25,0.5,0.75,1].map(scale => <polygon key={scale}
-        points={scores.map((_,index) => { const angle=(-Math.PI/2)+(index*Math.PI*2/scores.length); return `${center+Math.cos(angle)*radius*scale},${center+Math.sin(angle)*radius*scale}`; }).join(" ")}
-        className="acw-radar-grid" />)}
-      {points.map(point => <line key={`axis-${point.name}`} x1={center} y1={center} x2={point.ax} y2={point.ay} className="acw-radar-axis" />)}
-      <polygon points={polygon} className="acw-radar-area" />
-      {points.map(point => <circle key={`dot-${point.name}`} cx={point.x} cy={point.y} r="4" className="acw-radar-dot" />)}
-      {points.map(point => <text key={`label-${point.name}`} x={center+(point.ax-center)*1.18} y={center+(point.ay-center)*1.18}
-        textAnchor="middle" className="acw-radar-label">{point.name}</text>)}
+    <svg viewBox="0 0 240 240" role="img" aria-label={`Combined DNA and Six Dimensions radar: ${complete.map(s=>s.label).join(", ")}`}>
+      {[0.25,0.5,0.75,1].map(scale=><polygon key={scale} points={axes.map(p=>`${center+(p.ax-center)*scale},${center+(p.ay-center)*scale}`).join(" ")} className="acw-radar-grid"/>)}
+      {axes.map(p=><line key={p.name} x1={center} y1={center} x2={p.ax} y2={p.ay} className="acw-radar-axis"/>)}
+      {complete.map(item=>{const pts=pointsFor(item.scores);return <g key={item.label}><polygon points={pts.map(p=>`${p.x},${p.y}`).join(" ")} className={`acw-radar-series ${item.className}`}/>{pts.map(p=><circle key={p.name} cx={p.x} cy={p.y} r="3.5" className={`acw-radar-dot ${item.className}`}/>)}</g>;})}
+      {axes.map(p=><text key={p.name} x={center+(p.ax-center)*1.05} y={center+(p.ay-center)*1.05} textAnchor="middle" className="acw-radar-label">{p.name}</text>)}
     </svg>
-    <div className="acw-radar-values">{scores.map(item=><span key={item.name}>{item.name}: <b>{item.score}/100</b></span>)}</div>
+    <div className="acw-radar-values">{complete.map(item=><span key={item.label}><i className={`acw-radar-legend ${item.className}`}/>{item.label}</span>)}</div>
+    {complete.map(item=><div className="acw-radar-values" key={`${item.label}-scores`}>{item.scores.map(s=><span key={s.name}>{s.name}: <b>{s.score}/100</b></span>)}</div>)}
   </div>;
 }
 
@@ -72,46 +81,57 @@ export default function ChallengeReportSection({ report, title, dnaSnapshot }: {
     const responses = snapshot.responses ?? {};
     const games = sixGamesForGroup(snapshot.classGroup ?? "6-8");
     const scores = numericDimensionScores(snapshot, dnaSnapshot);
-    const answeredCount = DIMENSIONS.filter(name => {
-      const key = name.toLowerCase().replace(/ /g, "-");
-      return Boolean(responses[key]);
-    }).length;
+    const answeredCount = DIMENSIONS.filter(name => Boolean(responses[name.toLowerCase().replace(/ /g, "-")])).length;
+    const constructive = Number(snapshot.constructiveCount ?? 0);
+    const developing = Number(snapshot.developingCount ?? 0);
+    const practice = Number(snapshot.practiceCount ?? 0);
+    const isRubricReport = snapshot.schemaVersion === "six-dimensions-report-v2";
+    const scorePercent = Number(snapshot.scorePercent ?? 0);
+    const hasChallengeScores = scores.challenge.length === 6;
+    const combinedScores = scores.combined;
     return <section className="acw-report-section">
       <div className="acw-report-hero">
         <p className="acw-report-eyebrow">Talent Passport · Six Dimensions</p>
         <h2>{title}</h2>
-        <p>Six capability areas explored through real-life situations. This is a reflective profile, not a pass/fail personality test.</p>
+        <p>Six capability areas explored through real-life situations. The score is a transparent practice indicator from the selected responses, not a pass/fail personality test.</p>
         <div className="acw-report-stats">
-          <div className="acw-report-stat"><span>Dimensions explored</span><strong>6</strong></div>
-          <div className="acw-report-stat"><span>Responses recorded</span><strong>{answeredCount}/6</strong></div>
-          <div className="acw-report-stat"><span>Assessment style</span><strong>Reflective</strong></div>
-          <div className="acw-report-stat"><span>Report version</span><strong>{report.report_version}</strong></div>
+          <div className="acw-report-stat"><span>Questions</span><strong>6</strong></div>
+          <div className="acw-report-stat"><span>Answered</span><strong>{answeredCount}/6</strong></div>
+          <div className="acw-report-stat"><span>{isRubricReport ? "Constructive" : "Assessment style"}</span><strong>{isRubricReport ? constructive : "Reflective"}</strong></div>
+          <div className="acw-report-stat"><span>{isRubricReport ? "Practice indicator" : "Report version"}</span><strong>{isRubricReport ? `${scorePercent}%` : report.report_version}</strong></div>
         </div>
+        <div className="acw-report-summary">{isRubricReport ? <><span>Developing: {developing}</span><span>Needs practice: {practice}</span><span>Unanswered: {6-answeredCount}</span></> : <span>Legacy qualitative report · no numeric Challenge score was stored</span>}<span>Report version: {report.report_version}</span></div>
         <p className="acw-report-provenance">Linked DNA report: {report.dna_report_uuid}</p>
       </div>
       <div className="acw-report-grid">
-        {DIMENSIONS.map((dimension) => {
-          const key = dimension.toLowerCase().replace(/ /g, "-");
-          const game = games.find(item => item.key === key);
-          const selected = game?.options.find(option => option.id === responses[key]);
-          const score = scores.find(item => item.name === dimension)?.score;
-          const suggested = game?.options.find(option => option.id === "a");
-          const needsCoaching = Boolean(selected && suggested && selected.id !== suggested.id);
+        {DIMENSIONS.map(dimension => {
+          const key=dimension.toLowerCase().replace(/ /g,"-");
+          const game=games.find(item=>item.key===key);
+          const selected=game?.options.find(option=>option.id===responses[key]);
+          const suggested=game?.options.find(option=>option.id==="a");
+          const score=scores.challenge.find(item=>item.name===dimension)?.score;
+          const dnaScore=scores.dna.find(item=>item.name===dimension)?.score;
           return <article className={`acw-report-pillar acw-pillar-${key}`} key={dimension}>
             <h3>{dimension}</h3>
             <p className="acw-pillar-response"><b>Your response:</b> {selected?.label ?? "No response recorded"}</p>
             <p className="acw-pillar-feedback">{observations[dimension] ?? feedback[key] ?? selected?.feedback ?? "Use this situation as a starting point for a supportive conversation."}</p>
-            {needsCoaching && <div className="acw-suggested-response"><b>A constructive approach to practise</b><p>{suggested?.label}</p><small>{suggested?.feedback}</small></div>}
-            {score !== undefined && <><div className="acw-score-bar" role="img" aria-label={`${dimension} linked DNA indicator ${score} out of 100`}><span style={{ width: `${score}%` }}/></div><p><b>Linked DNA indicator: {score}/100</b></p></>}
+            {selected?.id!=="a" && selected && <div className="acw-suggested-response"><b>A constructive approach to practise</b><p>{suggested?.label}</p><small>{suggested?.feedback}</small></div>}
+            {score!==undefined && <><div className="acw-score-bar" role="img" aria-label={`${dimension} Six Dimensions challenge indicator ${score} out of 100`}><span style={{width:`${score}%`}}/></div><p><b>Challenge indicator: {score}/100</b></p></>}
+            {dnaScore!==undefined && <p className="acw-report-note">DNA indicator: {dnaScore}/100</p>}
           </article>;
         })}
       </div>
-      {scores.length === 6
-        ? <section className="acw-report-graph-card" aria-label="Linked DNA six dimension score graph">
-            <div><span className="acw-report-eyebrow">NUMERIC PROFILE</span><h3>Six-Dimension DNA Indicator Graph</h3><p>These six indicators come from the linked, saved New User DNA questionnaire. They are not scores calculated from the reflective Challenge choices.</p></div>
-            <SixDimensionRadar scores={scores}/>
-          </section>
-        : <p className="acw-report-note">A complete six-dimension numeric profile is not available in the linked DNA snapshot. The report will not invent or estimate missing scores.</p>}
+      {hasChallengeScores && <section className="acw-report-graph-card" aria-label="DNA and Six Dimensions combined capability graph">
+        <div><span className="acw-report-eyebrow">COMBINED NUMERIC PROFILE</span><h3>DNA + Six Dimensions Profile</h3>
+          <p>Challenge scores are calculated from this assessment’s own answers (A = 100, B = 60, C = 20). The combined indicator is the equal-weight average of the linked DNA dimension score and the corresponding Challenge score. This is a learning indicator, not a diagnosis.</p>
+        </div>
+        <SixDimensionRadar series={[
+          {label:"DNA",scores:scores.dna,className:"dna"},
+          {label:"Six Dimensions",scores:scores.challenge,className:"challenge"},
+          {label:"Combined",scores:combinedScores,className:"combined"},
+        ]}/>
+      </section>}
+      {!hasChallengeScores && <p className="acw-report-note">This saved report predates the V23 scoring rubric. Its original responses and observations are preserved; no historical score has been invented.</p>}
       <p className="acw-report-note">{snapshot.interpretation ?? "Use these observations as conversation starters. They do not establish fixed traits or rank a student's potential."}</p>
     </section>;
   }
