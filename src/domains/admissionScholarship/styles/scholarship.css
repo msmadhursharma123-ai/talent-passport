@@ -1,0 +1,44 @@
+.scholarship-workspace{max-width:1400px;margin:0 auto;color:#172554}
+.scholarship-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:22px;padding:8px 0 18px;border-bottom:1px solid #E2E8F0}
+.scholarship-heading h2{margin:6px 0;color:#143B73;font-size:clamp(23px,2.8vw,34px)}
+.scholarship-heading p{margin:0;color:#64748B;font-size:13px}
+.scholarship-pencil{width:44px;height:44px;flex:0 0 44px;border:1px solid #CBD5E1;border-radius:12px;background:#fff;color:#143B73;font-size:23px;cursor:pointer}
+.scholarship-editor,.scholarship-selection,.scholarship-preview,.scholarship-coupon-report,.scholarship-saved-reports{margin:18px 0;padding:20px;border:1px solid #E2E8F0;border-radius:16px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.035)}
+.scholarship-editor-heading,.scholarship-preview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+.scholarship-editor h3,.scholarship-selection h3,.scholarship-preview h3,.scholarship-saved-reports h2,.scholarship-coupon-report h2{margin:5px 0;color:#143B73;font-size:19px}
+.scholarship-duration{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:16px 0;padding:14px;border:1px solid #E2E8F0;border-radius:12px;background:#F8FAFC}
+.scholarship-duration>strong{align-self:center;color:#143B73;font-size:13px;margin-right:8px}
+.scholarship-duration label{display:flex;flex-direction:column;gap:5px;color:#475569;font-size:10px;font-weight:800}
+.scholarship-duration select{min-height:38px;padding:7px 10px;border:1px solid #CBD5E1;border-radius:9px;background:#fff;color:#0F172A;font:inherit}
+.scholarship-month-count{padding:10px 12px;border-radius:9px;background:#EAF1FB;color:#143B73;font-size:12px;font-weight:900}
+.scholarship-table-scroll{width:100%;overflow:auto;border:1px solid #E2E8F0;border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch}
+.scholarship-fee-table{width:100%;min-width:1680px;border-collapse:separate;border-spacing:0;font-size:11px}
+.scholarship-fee-table th,.scholarship-fee-table td{padding:9px 8px;border-right:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;text-align:left;vertical-align:middle}
+.scholarship-fee-table thead th{position:sticky;top:0;z-index:1;background:#F1F5F9;color:#334155;font-size:10px;line-height:1.35;min-width:112px}
+.scholarship-fee-table thead th:first-child,.scholarship-fee-table tbody th{min-width:65px;background:#F8FAFC;color:#143B73;font-weight:900}
+.scholarship-fee-table tbody td input{width:100%;min-width:88px;box-sizing:border-box;min-height:35px;padding:6px 7px;border:1px solid #CBD5E1;border-radius:7px;background:#fff;color:#0F172A;font:inherit;font-size:12px}
+.scholarship-fee-table tbody td input:disabled{border-color:transparent;background:#F8FAFC;color:#64748B}
+.scholarship-fee-table .scholarship-calculated{background:#F8FAFC;color:#143B73;font-weight:900;white-space:nowrap}
+.scholarship-mobile-label{display:none}
+.scholarship-editor-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:15px}
+.scholarship-muted{color:#64748B;font-size:12px;line-height:1.5}
+.scholarship-empty-config{margin:18px 0;padding:18px;border:1px dashed #CBD5E1;border-radius:12px;background:#fff;color:#64748B;font-size:13px;line-height:1.5}
+.scholarship-select-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}
+.scholarship-selected-student{color:#475569;font-size:12px}
+.scholarship-coupon-entry{max-width:560px;margin:15px 0}
+.scholarship-preview-heading p{color:#64748B;font-size:12px}
+.scholarship-benefit-editor{display:flex;flex-direction:column;gap:5px;min-width:100px;color:#475569;font-size:10px;font-weight:800}
+.scholarship-benefit-editor input{width:110px;min-height:36px;box-sizing:border-box;padding:6px 8px;border:1px solid #D97706;border-radius:7px;font:inherit;font-size:12px}
+.scholarship-notice{margin:12px 0;padding:12px 14px;border:1px solid #BBF7D0;border-radius:10px;background:#F0FDF4;color:#166534;font-size:12px;line-height:1.5}
+.scholarship-coupon-report{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.scholarship-coupon-report p{max-width:680px}
+.scholarship-code-display{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid #BFDBFE;border-radius:12px;background:#EFF6FF}
+.scholarship-code-display span{color:#475569;font-size:11px;font-weight:800}
+.scholarship-code-display strong{color:#143B73;font-size:23px;letter-spacing:.09em}
+.scholarship-saved-report{margin-top:14px;padding:14px;border:1px solid #E2E8F0;border-radius:12px;background:#fff}
+.scholarship-saved-report header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#143B73}
+.scholarship-saved-report header div{display:flex;flex-direction:column;gap:5px}
+.scholarship-saved-report header span,.scholarship-saved-report p{color:#64748B;font-size:11px}
+.scholarship-report-table{min-width:1680px}
+@media(max-width:900px){.scholarship-editor,.scholarship-selection,.scholarship-preview,.scholarship-saved-reports,.scholarship-coupon-report{padding:15px}.scholarship-duration{align-items:stretch}.scholarship-duration>strong{width:100%}.scholarship-month-count{align-self:center}.scholarship-select-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.scholarship-heading{gap:10px}.scholarship-pencil{width:40px;height:40px;flex-basis:40px}.scholarship-editor,.scholarship-selection,.scholarship-preview,.scholarship-saved-reports,.scholarship-coupon-report{padding:12px;border-radius:12px}.scholarship-duration{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.scholarship-duration>strong,.scholarship-month-count{grid-column:1/-1}.scholarship-duration label select{width:100%}.scholarship-fee-table{min-width:1600px}.scholarship-fee-table th,.scholarship-fee-table td{padding:8px 7px}.scholarship-coupon-report{display:block}.scholarship-code-display strong{font-size:20px}.scholarship-preview-heading{display:block}.scholarship-editor-actions button{flex:1}}
