@@ -8,8 +8,12 @@ import SchoolParentsTeacherMeetingPage from "../../parentTeacherMeeting/pages/Sc
 import { buildApplicantDNAReport } from "../engines/ApplicantDNAEngine";
 import { createAdmissionApplication } from "../repository/AdmissionApplicationRepository";
 import type { AdmissionApplicantInput, AdmissionAnswers, AdmissionHistoryRow, AdmissionReportSnapshot } from "../models/AdmissionModels";
+import AdmissionChallengeWorkspace from "../../admissionChallenge/components/AdmissionChallengeWorkspace";
+import { loadLatestChallengeHistoryReports } from "../../admissionChallenge/repository/AdmissionChallengeRepository";
+import type { ChallengeReport } from "../../admissionChallenge/types/ChallengeContract";
+import ChallengeReportSection from "../../admissionChallenge/components/ChallengeReportSection";
 
-type Tab = "dna" | "ptm" | "history";
+type Tab = "dna" | "challenge" | "ptm" | "history";
 type DNAStage = "profile" | "questionnaire" | "report";
 
 function createSubmissionKey(): string {
@@ -30,7 +34,8 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
   const [applicant,setApplicant] = useState<AdmissionApplicantInput | null>(null);
   const [answers,setAnswers] = useState<AdmissionAnswers>({});
   const [report,setReport] = useState<AdmissionReportSnapshot | null>(null);
-  const [historyReport,setHistoryReport] = useState<{row:AdmissionHistoryRow;report:AdmissionReportSnapshot}|null>(null);
+  const [historyReport,setHistoryReport] = useState<{row:AdmissionHistoryRow;report:AdmissionReportSnapshot;challenges:ChallengeReport[]}|null>(null);
+  const [challengeReportViewer,setChallengeReportViewer] = useState<{applicant:{student_name:string;admission_class:string};dna:AdmissionReportSnapshot;challenges:ChallengeReport[]}|null>(null);
   const [busy,setBusy] = useState(false);
   const [saveError,setSaveError] = useState("");
   const [refreshToken,setRefreshToken] = useState(0);
@@ -39,6 +44,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
   const historyReportDialogRef = useRef<HTMLDivElement | null>(null);
   const historyReturnFocusRef = useRef<HTMLElement | null>(null);
   const hadHistoryReportRef = useRef(false);
+  const historyReportRequestRef = useRef(0);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -54,15 +60,13 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (historyReport) {
-          setHistoryReport(null);
-          return;
-        }
-        if (!busy) onClose();
+        if (historyReport) { historyReportRequestRef.current += 1; setHistoryReport(null); return; }
+        if (challengeReportViewer) { setChallengeReportViewer(null); return; }
+        if (!busy) { historyReportRequestRef.current += 1; onClose(); }
         return;
       }
       if (event.key !== "Tab") return;
-      const scope = historyReport ? historyReportDialogRef.current : dialogRef.current;
+      const scope = historyReport || challengeReportViewer ? historyReportDialogRef.current : dialogRef.current;
       if (!scope) return;
       const focusable = Array.from(scope.querySelectorAll<HTMLElement>(
         'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
@@ -75,10 +79,10 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, busy, historyReport]);
+  }, [onClose, busy, historyReport, challengeReportViewer]);
 
   useEffect(() => {
-    if (historyReport) {
+    if (historyReport || challengeReportViewer) {
       hadHistoryReportRef.current = true;
       const firstControl = historyReportDialogRef.current?.querySelector<HTMLElement>(
         'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
@@ -89,7 +93,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
       historyReturnFocusRef.current?.focus();
       historyReturnFocusRef.current = null;
     }
-  }, [historyReport]);
+  }, [historyReport, challengeReportViewer]);
 
   async function completeQuestionnaire(answers: AdmissionAnswers) {
     if (!applicant || busy) return;
@@ -124,12 +128,13 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
     <div ref={dialogRef} className="admission-modal" role="dialog" aria-modal="true" aria-labelledby="admission-modal-title" tabIndex={-1}>
       <header className="admission-modal-header">
         <div><span className="admission-eyebrow">SCHOOL ADMIN PORTAL</span><h1 id="admission-modal-title">New Enrollment Application</h1><p>Understand the child through a preliminary Talent Passport-style report.</p></div>
-        <button type="button" className="admission-icon-button" onClick={onClose} aria-label="Close New Enrollment Application" disabled={busy}>×</button>
+        <button type="button" className="admission-icon-button" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} aria-label="Close New Enrollment Application" disabled={busy}>×</button>
       </header>
       <nav className="admission-tabs" aria-label="Enrollment application sections">
-        <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy} onClick={()=>{setTab("dna");setHistoryReport(null);}}>New User DNA</button>
-        <button type="button" className={tab==="ptm"?"is-active":""} aria-selected={tab==="ptm"} disabled={busy} onClick={()=>{setTab("ptm");setHistoryReport(null);}}>Parent Teacher Meeting</button>
-        <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy} onClick={()=>{setTab("history");setHistoryReport(null);}}>Application History</button>
+        <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("dna");setHistoryReport(null);}}>New User DNA</button>
+        <button type="button" className={tab==="challenge"?"is-active":""} aria-selected={tab==="challenge"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("challenge");setHistoryReport(null);}}>Challenge</button>
+        <button type="button" className={tab==="ptm"?"is-active":""} aria-selected={tab==="ptm"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("ptm");setHistoryReport(null);}}>Parent Teacher Meeting</button>
+        <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy} onClick={()=>{historyReportRequestRef.current += 1;setTab("history");setHistoryReport(null);}}>Application History</button>
       </nav>
       <main className="admission-modal-content">
         <section hidden={tab!=="dna"}>
@@ -150,13 +155,19 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
             <ApplicantDNAReport report={report} studentName={applicant.studentName} admissionClass={applicant.admissionClass}/>
           </>}
         </section>
+        {tab==="challenge" && <AdmissionChallengeWorkspace onReportsReady={async(challenges,selected,dnaSnapshot)=>{if(!dnaSnapshot)throw new Error("The pinned DNA snapshot for this Challenge run is unavailable.");setChallengeReportViewer({applicant:{student_name:selected.student_name,admission_class:selected.admission_class},dna:dnaSnapshot as AdmissionReportSnapshot,challenges});}} />}
         {tab==="ptm" && <SchoolParentsTeacherMeetingPage />}
         <ApplicationHistory
           visible={tab==="history" && !historyReport}
           refreshToken={refreshToken}
           onViewReport={(row,saved,trigger)=>{
             historyReturnFocusRef.current = trigger;
-            setHistoryReport({row,report:saved});
+            const requestId = ++historyReportRequestRef.current;
+            void loadLatestChallengeHistoryReports(row.applicant_uuid).then(challenges=>{
+              if (requestId === historyReportRequestRef.current) setHistoryReport({row,report:saved,challenges});
+            }).catch(()=>{
+              if (requestId === historyReportRequestRef.current) setHistoryReport({row,report:saved,challenges:[]});
+            });
           }}
         />
         {tab==="history" && historyReport && <div className="admission-report-modal-backdrop" role="presentation">
@@ -177,19 +188,21 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
                 type="button"
                 className="admission-icon-button"
                 aria-label="Close saved DNA report and return to Application History"
-                onClick={()=>setHistoryReport(null)}
+                onClick={()=>{historyReportRequestRef.current += 1;setHistoryReport(null);}}
               >×</button>
             </header>
             <div className="admission-report-modal-content">
               <ApplicantDNAReport report={historyReport.report} studentName={historyReport.row.student_name} admissionClass={historyReport.row.admission_class}/>
+              {historyReport.challenges.map(challenge=><ChallengeReportSection key={challenge.report_uuid} report={challenge} title={challenge.module==="six"?"Six Dimensions Challenge Report":"Academic Challenge Report"}/>)}
             </div>
             <footer className="admission-report-modal-footer">
-              <button type="button" className="admission-secondary" onClick={()=>setHistoryReport(null)}>Close Report</button>
+              <button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;setHistoryReport(null);}}>Close Report</button>
             </footer>
           </div>
         </div>}
       </main>
-      <footer className="admission-modal-footer"><span>Applicant records are separate from enrolled-student Talent Passports.</span><button type="button" className="admission-secondary" onClick={onClose} disabled={busy}>Close</button></footer>
+      {challengeReportViewer && <div className="admission-report-modal-backdrop" role="presentation"><div ref={historyReportDialogRef} className="admission-report-modal" role="dialog" aria-modal="true" aria-labelledby="admission-combined-challenge-title" tabIndex={-1}><header className="admission-report-modal-header"><div><span className="admission-eyebrow">COMBINED TALENT DISCOVERY REPORT</span><h2 id="admission-combined-challenge-title">{challengeReportViewer.applicant.student_name} · Class {challengeReportViewer.applicant.admission_class}</h2></div><button type="button" className="admission-icon-button" aria-label="Close combined reports" onClick={()=>setChallengeReportViewer(null)}>×</button></header><div className="admission-report-modal-content"><section><h2>01 · New User DNA Report</h2><ApplicantDNAReport report={challengeReportViewer.dna} studentName={challengeReportViewer.applicant.student_name} admissionClass={challengeReportViewer.applicant.admission_class}/></section>{challengeReportViewer.challenges.filter(r=>r.module==="six").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="02 · Six Dimensions Challenge Report"/>)}{challengeReportViewer.challenges.filter(r=>r.module==="academic").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="03 · Academic Challenge Report"/>)}</div><footer className="admission-report-modal-footer"><button type="button" className="admission-secondary" onClick={()=>setChallengeReportViewer(null)}>Close Reports</button></footer></div></div>}
+      <footer className="admission-modal-footer"><span>Applicant records are separate from enrolled-student Talent Passports.</span><button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} disabled={busy}>Close</button></footer>
     </div>
   </div>;
 }
