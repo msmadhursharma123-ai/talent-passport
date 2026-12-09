@@ -118,3 +118,22 @@
 @media (max-width: 640px) {
   .acw-completed-notice > div { padding: 16px; }
 }
+
+/* Radar chart UI upgrade V1: make each score series explicitly identifiable. */
+.acw-radar-score-group{min-width:0;align-self:stretch}
+.acw-radar-score-heading{margin:0 0 6px;padding:0 0 7px;border-bottom:2px solid #dce5f0;font-size:12px;line-height:1.35;font-weight:900;color:#173b65}
+.acw-radar-score-heading.dna{color:#2563eb;border-bottom-color:#2563eb}
+.acw-radar-score-heading.challenge{color:#d97706;border-bottom-color:#d97706}
+.acw-radar-score-heading.combined{color:#0f766e;border-bottom-color:#0f766e}
+
+
+/* Radar Chart UI Upgrade V2: center the score summary on desktop only. */
+@media (min-width: 1025px) {
+  .acw-report-graph-card .acw-radar-score-group,
+  .acw-report-graph-card .acw-radar-score-group .acw-radar-values span {
+    text-align: center;
+  }
+  .acw-report-graph-card .acw-radar-score-heading {
+    text-align: center;
+  }
+}

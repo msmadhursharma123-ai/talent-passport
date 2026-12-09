@@ -69,7 +69,10 @@ function SixDimensionRadar({ series }: { series: Array<{ label: string; scores: 
       {axes.map(p=><text key={p.name} x={center+(p.ax-center)*1.05} y={center+(p.ay-center)*1.05} textAnchor="middle" className="acw-radar-label">{p.name}</text>)}
     </svg>
     <div className="acw-radar-values">{complete.map(item=><span key={item.label}><i className={`acw-radar-legend ${item.className}`}/>{item.label}</span>)}</div>
-    {complete.map(item=><div className="acw-radar-values" key={`${item.label}-scores`}>{item.scores.map(s=><span key={s.name}>{s.name}: <b>{s.score}/100</b></span>)}</div>)}
+    {complete.map(item=><section className="acw-radar-score-group" key={`${item.label}-scores`}>
+      <h4 className={`acw-radar-score-heading ${item.className}`}>{item.label} Scores</h4>
+      <div className="acw-radar-values">{item.scores.map(s=><span key={s.name}>{s.name}: <b>{s.score}/100</b></span>)}</div>
+    </section>)}
   </div>;
 }
 
