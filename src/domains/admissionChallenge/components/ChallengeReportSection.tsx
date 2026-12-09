@@ -106,7 +106,7 @@ export default function ChallengeReportSection({ report, title, dnaSnapshot }: {
         <div className="acw-report-summary">{isRubricReport ? <><span>Developing: {developing}</span><span>Needs practice: {practice}</span><span>Unanswered: {6-answeredCount}</span></> : <span>Legacy qualitative report · no numeric Challenge score was stored</span>}<span>Report version: {report.report_version}</span></div>
         <p className="acw-report-provenance">Linked DNA report: {report.dna_report_uuid}</p>
       </div>
-      <div className="acw-report-grid">
+      <div className="acw-report-grid acw-six-dimension-grid">
         {DIMENSIONS.map(dimension => {
           const key=dimension.toLowerCase().replace(/ /g,"-");
           const game=games.find(item=>item.key===key);
@@ -114,13 +114,20 @@ export default function ChallengeReportSection({ report, title, dnaSnapshot }: {
           const suggested=game?.options.find(option=>option.id==="a");
           const score=scores.challenge.find(item=>item.name===dimension)?.score;
           const dnaScore=scores.dna.find(item=>item.name===dimension)?.score;
-          return <article className={`acw-report-pillar acw-pillar-${key}`} key={dimension}>
-            <h3>{dimension}</h3>
-            <p className="acw-pillar-response"><b>Your response:</b> {selected?.label ?? "No response recorded"}</p>
-            <p className="acw-pillar-feedback">{observations[dimension] ?? feedback[key] ?? selected?.feedback ?? "Use this situation as a starting point for a supportive conversation."}</p>
-            {selected?.id!=="a" && selected && <div className="acw-suggested-response"><b>A constructive approach to practise</b><p>{suggested?.label}</p><small>{suggested?.feedback}</small></div>}
-            {score!==undefined && <><div className="acw-score-bar" role="img" aria-label={`${dimension} Six Dimensions challenge indicator ${score} out of 100`}><span style={{width:`${score}%`}}/></div><p><b>Challenge indicator: {score}/100</b></p></>}
-            {dnaScore!==undefined && <p className="acw-report-note">DNA indicator: {dnaScore}/100</p>}
+          return <article className={`acw-report-pillar acw-six-dimension-card acw-pillar-${key}`} key={dimension}>
+            <div className="acw-six-dimension-card__content">
+              <h3 className="acw-six-dimension-card__title">{dimension}</h3>
+              <p className="acw-pillar-response"><b>Your response:</b> {selected?.label ?? "No response recorded"}</p>
+              <p className="acw-pillar-feedback">{observations[dimension] ?? feedback[key] ?? selected?.feedback ?? "Use this situation as a starting point for a supportive conversation."}</p>
+              {selected?.id!=="a" && selected && <div className="acw-suggested-response"><b>A constructive approach to practise</b><p>{suggested?.label}</p><small>{suggested?.feedback}</small></div>}
+            </div>
+            {(score!==undefined || dnaScore!==undefined) && <div className="acw-six-dimension-score">
+              {score!==undefined && <div className="acw-six-dimension-score__challenge">
+                <div className="acw-six-dimension-score__heading"><span>Challenge indicator</span><strong>{score}<small>/100</small></strong></div>
+                <div className="acw-score-bar" role="img" aria-label={`${dimension} Six Dimensions challenge indicator ${score} out of 100`}><span style={{width:`${score}%`}}/></div>
+              </div>}
+              {dnaScore!==undefined && <div className="acw-six-dimension-score__dna"><span>DNA indicator</span><strong>{dnaScore}/100</strong></div>}
+            </div>}
           </article>;
         })}
       </div>
