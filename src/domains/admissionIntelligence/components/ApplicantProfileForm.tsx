@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import type { AdmissionApplicantInput } from "../models/AdmissionModels";
+import AdmissionTabHero from "./AdmissionTabHero";
 
 const classes = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th"];
 const fatherOccupations = ["Private Job", "Govt. Job", "Businessman"];
@@ -92,11 +93,12 @@ export default function ApplicantProfileForm({
 
   return (
     <form className="admission-form" onSubmit={submit}>
-      <div className="admission-form-heading">
-        <span className="admission-eyebrow">NEW APPLICANT</span>
-        <h2>Let's understand the student</h2>
-        <p>Enter the basic details before beginning the discovery questionnaire.</p>
-      </div>
+      <AdmissionTabHero
+        kicker="NEW APPLICANT · STUDENT DISCOVERY"
+        title="Let's understand"
+        accent="the student."
+        subtitle="Enter the basic details before beginning the discovery questionnaire."
+      />
       <div className="admission-form-grid">
         <label className="admission-field admission-field-wide">Student Name *
           <input value={form.studentName} onChange={e => set("studentName", e.target.value)} autoComplete="off" required />

@@ -7,6 +7,7 @@ import {
 import { SCHOLARSHIP_CLASSES, SCHOLARSHIP_FEE_FIELDS } from "../types/ScholarshipContract";
 import type { ScholarshipApplicant, ScholarshipFeeRow, ScholarshipPreview, ScholarshipSchedule } from "../types/ScholarshipContract";
 import ScholarshipFeePresentation, { allocateMonthly } from "./ScholarshipFeePresentation";
+import AdmissionTabHero from "../../admissionIntelligence/components/AdmissionTabHero";
 
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const FIELD_META=[
@@ -352,7 +353,13 @@ export default function ScholarshipWorkspace({onBusyChange}:{onBusyChange?:(busy
   const years=[2026,2027,2028,2029];
 
   return <section className="scholarship-workspace">
-    <header className="scholarship-heading"><div><span className="admission-eyebrow">ADMISSIONS · FINANCIAL DISCUSSION</span><h2>{schoolName}</h2><p>Let’s discuss the monetary benefits and fees structure of your ward.</p></div><button type="button" className="scholarship-pencil" disabled={busy} onClick={()=>{if(!showEditor&&!schedule)setEditMode(true);setShowEditor(!showEditor);setError("");}} aria-expanded={showEditor} aria-label={showEditor?"Hide fee structure editor":"Show fee structure editor"} title={showEditor?"Hide fee structure editor":"Edit school fee structure"}>✎</button></header>
+    <AdmissionTabHero
+      kicker="ADMISSIONS · FINANCIAL DISCUSSION"
+      title={schoolName}
+      accent="supports every opportunity."
+      subtitle="Let’s discuss the monetary benefits and fees structure of your ward."
+      action={<button type="button" className="scholarship-pencil" disabled={busy} onClick={()=>{if(!showEditor&&!schedule)setEditMode(true);setShowEditor(!showEditor);setError("");}} aria-expanded={showEditor} aria-label={showEditor?"Hide fee structure editor":"Show fee structure editor"} title={showEditor?"Hide fee structure editor":"Edit school fee structure"}>✎</button>}
+    />
     {error&&<div className="admission-error" role="alert">{error}</div>}{notice&&<div className="scholarship-notice" role="status">{notice}</div>}
     {loading?<div className="admission-empty">Loading Scholarship workspace…</div>:<>
       {showEditor&&<section className="scholarship-editor">

@@ -3,6 +3,7 @@ import { academicQuestions, groupForClass, SUBJECTS, sixGamesForGroup } from "..
 import type { ApplicantChoice, ChallengeReport } from "../types/ChallengeContract";
 import { beginModule, findChallengeApplicants, loadChallengeReports, saveDraft, startOrResume, submitModule } from "../repository/AdmissionChallengeRepository";
 import "../styles/admissionChallenge.css";
+import AdmissionTabHero from "../../admissionIntelligence/components/AdmissionTabHero";
 
 type Module = "six" | "academic";
 
@@ -141,7 +142,13 @@ export default function AdmissionChallengeWorkspace({ onReportsReady }: Props) {
   const allDone=complete;
   return <div className="acw-root">
     {completedNotice&&<div className="acw-completed-notice" role="alertdialog" aria-modal="true" aria-labelledby="acw-completed-title"><div><h3 id="acw-completed-title">Assessment already completed</h3><p>This student has already completed both assessments. View the saved reports from the Application History tab.</p><button type="button" className="acw-primary" onClick={()=>setCompletedNotice(false)}>Okay</button></div></div>}
-    <div className="acw-heading"><div><span className="acw-kicker">TALENT PASSPORT · ADMISSIONS INTELLIGENCE</span><h2>Talent Discovery</h2><p>Six Dimensions and Academic Challenge · Explore strengths and learning through two independent challenges.</p></div><span className="acw-pill">SEPARATE CHALLENGE RECORDS</span></div>
+    <AdmissionTabHero
+      kicker="TALENT PASSPORT · ADMISSIONS INTELLIGENCE"
+      title="Talent"
+      accent="Discovery."
+      subtitle="Six Dimensions and Academic Challenge · Explore strengths and learning through two independent challenges."
+      badge="SEPARATE CHALLENGE RECORDS"
+    />
     <div className="acw-picker"><label htmlFor="acw-search">Find a student profile with a saved DNA report</label><input id="acw-search" disabled={!!locked||busy||saving||(runHasProgress&&!complete)} value={search} onChange={e=>{setSearch(e.target.value);setCursor(null);setNextCursor(null);setChoices([]);setApplicant(null);setRun(null);setLocked(null);}} placeholder="Type student name to search…"/><select id="acw-student-select" className="acw-student-select" value={applicant?.applicant_uuid??""} disabled={busy||saving||(runHasProgress&&!complete)} onChange={e=>{const chosen=choices.find(c=>c.applicant_uuid===e.target.value);if(!chosen)return;if(chosen.assessment_completed){setCompletedNotice(true);return;}void selectApplicant(chosen);}}>
       <option value="">Select a student profile…</option>
       {choices.map(c=><option key={c.applicant_uuid} value={c.applicant_uuid}>{c.student_name} · Class {c.admission_class}{c.assessment_completed?" · Assessment already done":""}</option>)}

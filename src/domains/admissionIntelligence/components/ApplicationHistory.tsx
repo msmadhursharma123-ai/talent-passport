@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { AdmissionHistoryRow, AdmissionReportSnapshot } from "../models/AdmissionModels";
 import { loadAdmissionHistory } from "../repository/AdmissionApplicationRepository";
+import AdmissionTabHero from "./AdmissionTabHero";
 
 type Period = "30" | "60" | "90" | "custom";
 const PAGE_SIZE = 25;
@@ -67,7 +68,12 @@ export default function ApplicationHistory({
   const lastRow = Math.min(total, (page + 1) * PAGE_SIZE);
 
   return <section className="admission-history" hidden={!visible}>
-    <div className="admission-form-heading"><span className="admission-eyebrow">ADMISSIONS WORKSPACE</span><h2>Application History</h2><p>Search enquiries and reopen their original saved DNA report.</p></div>
+    <AdmissionTabHero
+      kicker="ADMISSIONS WORKSPACE"
+      title="Application"
+      accent="History."
+      subtitle="Search enquiries and reopen their original saved DNA report."
+    />
     <div className="admission-history-filters">
       <label className="admission-field">Search student name<input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Search by student name…" /></label>
       <label className="admission-field">Admission class<select value={classFilter} onChange={e=>{setClassFilter(e.target.value);setPage(0);}}><option value="ALL">All classes</option>{CLASSES.map(c=><option key={c}>{c}</option>)}</select></label>
