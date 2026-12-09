@@ -16,8 +16,9 @@ import ScholarshipWorkspace from "../../admissionScholarship/components/Scholars
 import ScholarshipCouponPanel from "../../admissionScholarship/components/ScholarshipCouponPanel";
 import ScholarshipFeeReportHistory from "../../admissionScholarship/components/ScholarshipFeeReportHistory";
 import "../../admissionScholarship/styles/scholarship.css";
+import StudentTrackingTab from "../studentTracking/StudentTrackingTab";
 
-type Tab = "dna" | "challenge" | "scholarship" | "ptm" | "history";
+type Tab = "dna" | "challenge" | "scholarship" | "student-tracking" | "ptm" | "history";
 type DNAStage = "profile" | "questionnaire" | "report";
 
 function createSubmissionKey(): string {
@@ -32,7 +33,7 @@ function createSubmissionKey(): string {
   throw new Error("This browser does not provide secure random identifiers. Update the browser before submitting.");
 }
 
-export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: () => void }) {
+export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoolName }: { onClose: () => void; onLogout: () => void; schoolName: string }) {
   const [tab,setTab] = useState<Tab>("dna");
   const [stage,setStage] = useState<DNAStage>("profile");
   const [applicant,setApplicant] = useState<AdmissionApplicantInput | null>(null);
@@ -135,10 +136,11 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
         <div><span className="admission-eyebrow">SCHOOL ADMIN PORTAL</span><h1 id="admission-modal-title">New Enrollment Application</h1><p>Understand the child through a preliminary Talent Passport-style report.</p></div>
         <button type="button" className="admission-icon-button" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} aria-label="Close New Enrollment Application" disabled={busy || scholarshipBusy}>×</button>
       </header>
-      <nav className="admission-tabs" aria-label="Enrollment application sections">
+      <nav className={`admission-tabs ${tab === "student-tracking" ? "admission-tabs--student-tracking" : ""}`} aria-label="Enrollment application sections">
         <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("dna");setHistoryReport(null);}}>New User DNA</button>
         <button type="button" className={tab==="challenge"?"is-active":""} aria-selected={tab==="challenge"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("challenge");setHistoryReport(null);}}>Student Health Analysis</button>
         <button type="button" className={tab==="scholarship"?"is-active":""} aria-selected={tab==="scholarship"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("scholarship");setHistoryReport(null);}}>Scholarship</button>
+        <button type="button" className={tab==="student-tracking"?"is-active":""} aria-selected={tab==="student-tracking"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("student-tracking");setHistoryReport(null);}}>Student Tracking</button>
         <button type="button" className={tab==="ptm"?"is-active":""} aria-selected={tab==="ptm"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("ptm");setHistoryReport(null);}}>Parent Teacher Meeting</button>
         <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("history");setHistoryReport(null);}}>Application History</button>
       </nav>
@@ -163,6 +165,7 @@ export default function NewEnrollmentApplicationPopup({ onClose }: { onClose: ()
         </section>
         {tab==="challenge" && <AdmissionChallengeWorkspace onReportsReady={async(challenges,selected,dnaSnapshot)=>{if(!dnaSnapshot)throw new Error("The pinned DNA snapshot for this Challenge run is unavailable.");setChallengeReportViewer({applicant:{applicant_uuid:selected.applicant_uuid,student_name:selected.student_name,admission_class:selected.admission_class},dna:dnaSnapshot as AdmissionReportSnapshot,challenges});}} />}
         {tab==="scholarship" && <ScholarshipWorkspace onBusyChange={setScholarshipBusy} />}
+        {tab==="student-tracking" && <StudentTrackingTab onLogout={onLogout} schoolName={schoolName} />}
         {tab==="ptm" && <SchoolParentsTeacherMeetingPage />}
         <ApplicationHistory
           visible={tab==="history" && !historyReport}

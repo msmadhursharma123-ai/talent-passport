@@ -55,7 +55,7 @@ function SchoolDashboardContent({ onLogout }: Props) {
       {years.length > 1 && academicYear ? <div className="school-academic-year-control" style={{display:"flex",alignItems:"center",justifyContent:"flex-end",padding:"7px 18px",minHeight:30,boxSizing:"border-box"}}>
         <AcademicYearSelector years={years} value={academicYear.id} onChange={(id)=>void selectAcademicYear(id)} />
       </div> : null}
-      {tab==="overview"&&<SchoolOverviewPage/>}
+      {tab==="overview"&&<SchoolOverviewPage onLogout={onLogout}/>}
       {tab==="teachers"&&<TeacherIntelligencePage/>}
       {tab==="classrooms"&&<ClassroomIntelligencePage/>}
       {tab==="academic"&&<SchoolAcademicIntelligencePage/>}

@@ -58,7 +58,7 @@ function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-export default function SchoolOverviewPage() {
+export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void }) {
   const [showPostManager, setShowPostManager] = useState(false);
   const [showTeacherAccessManager, setShowTeacherAccessManager] = useState(false);
   const [showStudentAccessManager, setShowStudentAccessManager] = useState(false);
@@ -1480,7 +1480,7 @@ export default function SchoolOverviewPage() {
       )}
 
       {showNewEnrollmentApplication && (
-        <NewEnrollmentApplicationPopup onClose={() => setShowNewEnrollmentApplication(false)} />
+        <NewEnrollmentApplicationPopup onClose={() => setShowNewEnrollmentApplication(false)} onLogout={onLogout} schoolName={data?.schoolName ?? ""} />
       )}
     </main>
   );
