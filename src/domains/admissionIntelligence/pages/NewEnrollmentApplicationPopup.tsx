@@ -17,6 +17,7 @@ import ScholarshipCouponPanel from "../../admissionScholarship/components/Schola
 import ScholarshipFeeReportHistory from "../../admissionScholarship/components/ScholarshipFeeReportHistory";
 import "../../admissionScholarship/styles/scholarship.css";
 import StudentTrackingTab from "../studentTracking/StudentTrackingTab";
+import { downloadAdmissionReportPdf } from "../services/AdmissionReportPdfService";
 
 type Tab = "dna" | "challenge" | "scholarship" | "student-tracking" | "ptm" | "history";
 type DNAStage = "profile" | "questionnaire" | "report";
@@ -43,6 +44,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
   const [challengeReportViewer,setChallengeReportViewer] = useState<{applicant:{applicant_uuid:string;student_name:string;admission_class:string};dna:AdmissionReportSnapshot;challenges:ChallengeReport[]}|null>(null);
   const [busy,setBusy] = useState(false);
   const [scholarshipBusy,setScholarshipBusy] = useState(false);
+  const [historyPdfBusy,setHistoryPdfBusy] = useState(false);
   const [saveError,setSaveError] = useState("");
   const [refreshToken,setRefreshToken] = useState(0);
   const pendingSubmission = useRef<{ payloadKey: string; key: string; report: AdmissionReportSnapshot } | null>(null);
@@ -66,7 +68,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (historyReport) { historyReportRequestRef.current += 1; setHistoryReport(null); return; }
+        if (historyReport) { if (historyPdfBusy) return; historyReportRequestRef.current += 1; setHistoryReport(null); return; }
         if (challengeReportViewer) { setChallengeReportViewer(null); return; }
         if (!busy && !scholarshipBusy) { historyReportRequestRef.current += 1; onClose(); }
         return;
@@ -85,7 +87,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, busy, scholarshipBusy, historyReport, challengeReportViewer]);
+  }, [onClose, busy, scholarshipBusy, historyReport, challengeReportViewer, historyPdfBusy]);
 
   useEffect(() => {
     if (historyReport || challengeReportViewer) {
@@ -126,6 +128,24 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
     }
   }
 
+  async function downloadSavedHistoryReportPdf() {
+    if (!historyReport || historyPdfBusy) return;
+    const content = historyReportDialogRef.current?.querySelector<HTMLElement>(".admission-report-modal-content");
+    if (!content) {
+      window.alert("The saved report is not ready to download. Please close and reopen it, then try again.");
+      return;
+    }
+    setHistoryPdfBusy(true);
+    try {
+      await downloadAdmissionReportPdf(content, historyReport.row.student_name);
+    } catch (error: any) {
+      console.error("ADMISSION REPORT PDF FAILED", error);
+      window.alert(error?.message || "Unable to generate the applicant report PDF. Please try again.");
+    } finally {
+      setHistoryPdfBusy(false);
+    }
+  }
+
   function resetNewApplicant() {
     setApplicant(null); setAnswers({}); setReport(null); setStage("profile"); setSaveError(""); pendingSubmission.current = null;
   }
@@ -134,15 +154,15 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
     <div ref={dialogRef} className="admission-modal" role="dialog" aria-modal="true" aria-labelledby="admission-modal-title" tabIndex={-1}>
       <header className="admission-modal-header">
         <div><span className="admission-eyebrow">SCHOOL ADMIN PORTAL</span><h1 id="admission-modal-title">New Enrollment Application</h1><p>Understand the child through a preliminary Talent Passport-style report.</p></div>
-        <button type="button" className="admission-icon-button" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} aria-label="Close New Enrollment Application" disabled={busy || scholarshipBusy}>×</button>
+        <button type="button" className="admission-icon-button" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} aria-label="Close New Enrollment Application" disabled={busy || scholarshipBusy || historyPdfBusy}>×</button>
       </header>
       <nav className={`admission-tabs ${tab === "student-tracking" ? "admission-tabs--student-tracking" : ""}`} aria-label="Enrollment application sections">
-        <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("dna");setHistoryReport(null);}}>New User DNA</button>
-        <button type="button" className={tab==="challenge"?"is-active":""} aria-selected={tab==="challenge"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("challenge");setHistoryReport(null);}}>Student Health Analysis</button>
-        <button type="button" className={tab==="scholarship"?"is-active":""} aria-selected={tab==="scholarship"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("scholarship");setHistoryReport(null);}}>Scholarship</button>
-        <button type="button" className={tab==="student-tracking"?"is-active":""} aria-selected={tab==="student-tracking"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("student-tracking");setHistoryReport(null);}}>Student Tracking</button>
-        <button type="button" className={tab==="ptm"?"is-active":""} aria-selected={tab==="ptm"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("ptm");setHistoryReport(null);}}>Parent Teacher Meeting</button>
-        <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy || scholarshipBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("history");setHistoryReport(null);}}>Application History</button>
+        <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("dna");setHistoryReport(null);}}>New User DNA</button>
+        <button type="button" className={tab==="challenge"?"is-active":""} aria-selected={tab==="challenge"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("challenge");setHistoryReport(null);}}>Student Health Analysis</button>
+        <button type="button" className={tab==="scholarship"?"is-active":""} aria-selected={tab==="scholarship"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("scholarship");setHistoryReport(null);}}>Scholarship</button>
+        <button type="button" className={tab==="student-tracking"?"is-active":""} aria-selected={tab==="student-tracking"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("student-tracking");setHistoryReport(null);}}>Student Tracking</button>
+        <button type="button" className={tab==="ptm"?"is-active":""} aria-selected={tab==="ptm"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("ptm");setHistoryReport(null);}}>Parent Teacher Meeting</button>
+        <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("history");setHistoryReport(null);}}>Application History</button>
       </nav>
       <main className="admission-modal-content">
         <section hidden={tab!=="dna"}>
@@ -199,21 +219,27 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
                 className="admission-icon-button"
                 aria-label="Close saved DNA report and return to Application History"
                 onClick={()=>{historyReportRequestRef.current += 1;setHistoryReport(null);}}
+                disabled={historyPdfBusy}
               >×</button>
             </header>
             <div className="admission-report-modal-content">
               <ApplicantDNAReport report={historyReport.report} studentName={historyReport.row.student_name} admissionClass={historyReport.row.admission_class}/>
               {historyReport.challenges.map(challenge=><ChallengeReportSection key={challenge.report_uuid} report={challenge} dnaSnapshot={challenge.dna_snapshot} title={challenge.module==="six"?"Six Dimensions Challenge Report":"Academic Challenge Report"}/>)}
-              <ScholarshipCouponPanel key={historyReport.row.applicant_uuid} applicantUuid={historyReport.row.applicant_uuid}/><ScholarshipFeeReportHistory key={historyReport.row.applicant_uuid} applicantUuid={historyReport.row.applicant_uuid}/>
+              <ScholarshipCouponPanel key={historyReport.row.applicant_uuid} applicantUuid={historyReport.row.applicant_uuid} exportBusy={historyPdfBusy}/><ScholarshipFeeReportHistory key={historyReport.row.applicant_uuid} applicantUuid={historyReport.row.applicant_uuid}/>
             </div>
             <footer className="admission-report-modal-footer">
-              <button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;setHistoryReport(null);}}>Close Report</button>
+              <div className="flex items-center gap-2">
+                <button type="button" className="admission-primary" onClick={()=>void downloadSavedHistoryReportPdf()} disabled={historyPdfBusy}>
+                  {historyPdfBusy ? "Preparing PDF…" : "Download PDF"}
+                </button>
+                <button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;setHistoryReport(null);}} disabled={historyPdfBusy}>Close Report</button>
+              </div>
             </footer>
           </div>
         </div>}
       </main>
       {challengeReportViewer && <div className="admission-report-modal-backdrop" role="presentation"><div ref={historyReportDialogRef} className="admission-report-modal" role="dialog" aria-modal="true" aria-labelledby="admission-combined-challenge-title" tabIndex={-1}><header className="admission-report-modal-header"><div><span className="admission-eyebrow">COMBINED TALENT DISCOVERY REPORT</span><h2 id="admission-combined-challenge-title">{challengeReportViewer.applicant.student_name} · Class {challengeReportViewer.applicant.admission_class}</h2></div><button type="button" className="admission-icon-button" aria-label="Close combined reports" onClick={()=>setChallengeReportViewer(null)}>×</button></header><div className="admission-report-modal-content"><section><h2>01 · New User DNA Report</h2><ApplicantDNAReport report={challengeReportViewer.dna} studentName={challengeReportViewer.applicant.student_name} admissionClass={challengeReportViewer.applicant.admission_class}/></section>{challengeReportViewer.challenges.filter(r=>r.module==="six").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="02 · Six Dimensions Challenge Report"/>)}{challengeReportViewer.challenges.filter(r=>r.module==="academic").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="03 · Academic Challenge Report"/>)}<ScholarshipCouponPanel key={challengeReportViewer.applicant.applicant_uuid} applicantUuid={challengeReportViewer.applicant.applicant_uuid}/><ScholarshipFeeReportHistory key={challengeReportViewer.applicant.applicant_uuid} applicantUuid={challengeReportViewer.applicant.applicant_uuid}/></div><footer className="admission-report-modal-footer"><button type="button" className="admission-secondary" onClick={()=>setChallengeReportViewer(null)}>Close Reports</button></footer></div></div>}
-      <footer className="admission-modal-footer"><span>Applicant records are separate from enrolled-student Talent Passports.</span><button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} disabled={busy || scholarshipBusy}>Close</button></footer>
+      <footer className="admission-modal-footer"><span>Applicant records are separate from enrolled-student Talent Passports.</span><button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} disabled={busy || scholarshipBusy || historyPdfBusy}>Close</button></footer>
     </div>
   </div>;
 }
