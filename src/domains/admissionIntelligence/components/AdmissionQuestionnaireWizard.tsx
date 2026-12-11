@@ -69,7 +69,13 @@ export default function AdmissionQuestionnaireWizard({
           </div>}
           {question.type === "slider" && <div className="admission-slider-wrap">
             <div className="admission-slider-value">{Number(answers[question.id] ?? 5)}</div>
-            <input type="range" disabled={busy} min={question.min ?? 1} max={question.max ?? 10} step={1} value={Number(answers[question.id] ?? 5)} onChange={e => setAnswer(Number(e.target.value))} />
+            <input type="range" disabled={busy} min={question.min ?? 1} max={question.max ?? 10} step={1} value={Number(answers[question.id] ?? 5)} onChange={e => setAnswer(Number(e.target.value))} aria-label={`Rate from ${question.min ?? 1} to ${question.max ?? 10}`} />
+            <div className="admission-slider-scale" role="group" aria-label={`Select a rating from ${question.min ?? 1} to ${question.max ?? 10}`}>
+              {Array.from({ length: (question.max ?? 10) - (question.min ?? 1) + 1 }, (_, index) => (question.min ?? 1) + index).map(number => {
+                const selected = Number(answers[question.id] ?? 5) === number;
+                return <button key={number} type="button" className={selected ? "is-selected" : ""} disabled={busy} aria-pressed={selected} aria-label={`Select rating ${number} out of ${question.max ?? 10}`} onClick={() => setAnswer(number)}>{number}</button>;
+              })}
+            </div>
             <div className="admission-slider-labels"><span>{question.min ?? 1} · Less comfortable</span><span>More comfortable · {question.max ?? 10}</span></div>
           </div>}
           {error && <div className="admission-error" role="alert">{error}</div>}

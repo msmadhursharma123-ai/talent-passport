@@ -179,3 +179,24 @@
  .admission-tabs{overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}
  .admission-tabs button{flex:0 0 auto;white-space:nowrap}
 }
+
+
+/* Enrollment Application V1: bilingual parent expectation controls */
+.admission-parent-language-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 0 4px}
+.admission-parent-language-row .admission-form-subhead{margin:0}
+.admission-parent-language-help{margin:5px 0 0;color:#64748B;font-size:12px;line-height:1.5}
+.admission-language-switch{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid #D8E1EC;border-radius:999px;background:#F1F5F9;flex-shrink:0}
+.admission-language-switch button{min-height:38px;padding:8px 17px;border:0;border-radius:999px;background:transparent;color:#475569;font-size:13px;font-weight:800;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.admission-language-switch button.is-active{background:#143B73;color:#fff;box-shadow:0 2px 7px rgba(20,59,115,.18)}
+.admission-language-switch button:focus-visible,.admission-slider-scale button:focus-visible{outline:3px solid #93C5FD;outline-offset:2px}
+.admission-slider-scale{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(2px,1vw,8px);width:100%;margin:12px 0 10px}
+.admission-slider-scale button{justify-self:center;width:clamp(25px,3.1vw,34px);height:clamp(25px,3.1vw,34px);padding:0;border:1px solid #E2E8F0;border-radius:999px;background:#F8FAFC;color:#64748B;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .15s}
+.admission-slider-scale button.is-selected{border-color:#F4A623;background:#F4A623;color:#fff;font-weight:900;box-shadow:0 2px 7px rgba(244,166,35,.22)}
+.admission-slider-scale button:disabled{cursor:not-allowed;opacity:.65}
+@media(max-width:640px){
+  .admission-parent-language-row{align-items:flex-start}
+  .admission-language-switch{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  .admission-language-switch button{width:100%}
+  .admission-slider-scale{gap:1px;margin-top:14px}
+  .admission-slider-scale button{width:26px;height:26px;font-size:11px}
+}

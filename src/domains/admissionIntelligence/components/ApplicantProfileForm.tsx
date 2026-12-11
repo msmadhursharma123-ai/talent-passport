@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import type { AdmissionApplicantInput } from "../models/AdmissionModels";
 import AdmissionTabHero from "./AdmissionTabHero";
+import { parentQuestionTranslations, translateParentQuestionText, type ParentQuestionLanguage } from "../data/parentQuestionTranslations";
 
 const classes = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th"];
 const fatherOccupations = ["Private Job", "Govt. Job", "Businessman"];
-const motherOccupations = ["Private Job", "Govt. Job", "Businesswoman"];
+const motherOccupations = ["Homemaker", "Job", "Businesswoman"];
 
 const parentQuestions = [
   {
@@ -67,6 +68,7 @@ export default function ApplicantProfileForm({
     motherName: "", motherContact: "", motherOccupation: "", parentSelections: emptyParentSelections(),
   });
   const [error, setError] = useState("");
+  const [questionLanguage, setQuestionLanguage] = useState<ParentQuestionLanguage>(initialValue?.parentSelections?.language === "hi" ? "hi" : "en");
   const parentSelections = form.parentSelections ?? emptyParentSelections();
   function toggleParentSelection(key: "reasonsForChangingSchool" | "missingFromCurrentSchool" | "schoolChoicePriorities", option: string) {
     const current = parentSelections[key];
@@ -88,7 +90,7 @@ export default function ApplicantProfileForm({
       const digits = phone.replace(/\D/g, "");
       if (digits && !/^\d{1,15}$/.test(digits)) { setError(`Enter only digits (maximum 15) for the ${label.toLowerCase()}'s contact number.`); return; }
     }
-    onSubmit(form);
+    onSubmit({ ...form, motherOccupation: form.motherOccupation === "Private Job" || form.motherOccupation === "Govt. Job" ? "Job" : form.motherOccupation, parentSelections: { ...parentSelections, language: questionLanguage } });
   }
 
   return (
@@ -133,26 +135,35 @@ export default function ApplicantProfileForm({
           <input inputMode="numeric" autoComplete="tel" value={form.motherContact} onChange={e => set("motherContact", e.target.value.replace(/\D/g,""))} />
         </label>
         <label className="admission-field admission-field-wide">Mother's Occupation
-          <select value={form.motherOccupation} onChange={e => set("motherOccupation", e.target.value)}><option value="">Select occupation</option>{motherOccupations.map(x=><option key={x}>{x}</option>)}</select>
+          <select value={form.motherOccupation === "Private Job" || form.motherOccupation === "Govt. Job" ? "Job" : form.motherOccupation} onChange={e => set("motherOccupation", e.target.value)}><option value="">Select occupation</option>{motherOccupations.map(x=><option key={x}>{x}</option>)}</select>
         </label>
-        <div className="admission-form-subhead">A little more about your school expectations</div>
+        <div className="admission-parent-language-row admission-field-wide">
+          <div>
+            <p className="admission-form-subhead">A little more about your school expectations</p>
+            <p className="admission-parent-language-help">{questionLanguage === "hi" ? "अपनी पसंद की भाषा चुनें। आप प्रश्नावली पूरी करने से पहले कभी भी भाषा बदल सकते हैं।" : "Choose your preferred language. You can switch languages any time before continuing to the questionnaire."}</p>
+          </div>
+          <div className="admission-language-switch" role="group" aria-label="Parent questions language">
+            <button type="button" aria-pressed={questionLanguage === "en"} className={questionLanguage === "en" ? "is-active" : ""} onClick={() => setQuestionLanguage("en")}>English</button>
+            <button type="button" aria-pressed={questionLanguage === "hi"} className={questionLanguage === "hi" ? "is-active" : ""} onClick={() => setQuestionLanguage("hi")}>हिन्दी</button>
+          </div>
+        </div>
         {parentQuestions.map(question => {
           const selected = parentSelections[question.key];
           const otherSelected = selected.includes("Other");
           return <fieldset className="admission-parent-question admission-field-wide" key={question.key}>
-            <legend>{question.title}</legend>
+            <legend>{translateParentQuestionText(question.title, questionLanguage)}</legend>
             <div className="admission-parent-options">
               {question.options.map((option, index) => <label className="admission-parent-option" key={option}>
                 <input type="checkbox" checked={selected.includes(option)} onChange={() => toggleParentSelection(question.key, option)} />
-                <span>{option}</span>
+                <span>{translateParentQuestionText(option, questionLanguage)}</span>
               </label>)}
               <label className="admission-parent-option admission-parent-other">
                 <input type="checkbox" checked={otherSelected} onChange={() => toggleParentSelection(question.key, "Other")} />
-                <span>Other</span>
+                <span>{questionLanguage === "hi" ? parentQuestionTranslations.other : "Other"}</span>
               </label>
             </div>
-            {otherSelected && <label className="admission-field admission-parent-other-field">Please tell us your reason
-              <textarea value={parentSelections.otherReasons[question.otherKey] ?? ""} onChange={event => setOtherReason(question.otherKey, event.target.value)} maxLength={500} rows={2} placeholder="Enter your reason" required />
+            {otherSelected && <label className="admission-field admission-parent-other-field">{questionLanguage === "hi" ? parentQuestionTranslations.otherPrompt : "Please tell us your reason"}
+              <textarea value={parentSelections.otherReasons[question.otherKey] ?? ""} onChange={event => setOtherReason(question.otherKey, event.target.value)} maxLength={500} rows={2} placeholder={questionLanguage === "hi" ? parentQuestionTranslations.otherPlaceholder : "Enter your reason"} required />
             </label>}
           </fieldset>;
         })}

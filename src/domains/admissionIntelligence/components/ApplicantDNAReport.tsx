@@ -2,6 +2,7 @@ import React from "react";
 import type { AdmissionReportSnapshot } from "../models/AdmissionModels";
 import { ADMISSION_OPTION_MAPPING } from "../data/admissionTalentFramework";
 import { useMemo, useState } from "react";
+import { parentQuestionTranslations, translateParentQuestionText, type ParentQuestionLanguage } from "../data/parentQuestionTranslations";
 
 const statusLabel: Record<string,string> = {
   available: "Preliminary",
@@ -11,11 +12,13 @@ const statusLabel: Record<string,string> = {
 };
 
 export default function ApplicantDNAReport({
-  report, studentName, admissionClass, onClose,
+  report, studentName, admissionClass, schoolName, language = "en", onClose,
 }: {
   report: AdmissionReportSnapshot;
   studentName: string;
   admissionClass: string;
+  schoolName?: string;
+  language?: ParentQuestionLanguage;
   onClose?: () => void;
 }) {
   const core = ["Leadership","Collaboration","Creativity","CriticalThinking","Confidence","Communication"];
@@ -51,6 +54,8 @@ export default function ApplicantDNAReport({
     return { score, band, meaning, selected: selected.filter((item, index, all) => all.findIndex(candidate => candidate.label === item.label && candidate.effect === item.effect) === index) };
   }, [selectedDimension, report]);
   const parentPsychology = report.parentPsychology;
+  const parentLanguage = language;
+  const displayedSchoolName = schoolName?.trim();
   return (
     <div className="mx-auto max-w-[1200px] space-y-3 text-[#07142D]">
       <section className="relative overflow-hidden rounded-[18px] border border-slate-200 bg-gradient-to-br from-white via-white to-[#F7F9FF] shadow-sm sm:rounded-[20px] lg:rounded-[22px]">
@@ -61,6 +66,7 @@ export default function ApplicantDNAReport({
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0 max-w-3xl">
               <p className={eyebrow}>New User DNA · Preliminary Applicant Profile</p>
+              {displayedSchoolName && <p className="mb-1 text-sm font-extrabold text-[#D97706] sm:text-base">{displayedSchoolName}</p>}
               <h1 className="mt-3 text-[24px] font-black leading-[1.08] tracking-tight text-[#07142D] sm:text-[28px] lg:text-[34px]">{studentName || "Applicant"}'s Talent Discovery</h1>
               <p className="mt-3 text-sm font-bold text-slate-500">Class {admissionClass}</p>
               <p className={body}>This is a {report.evidenceLabel.toLowerCase()}, not an enrolled-student evidence-verified Talent Passport.</p>
@@ -96,16 +102,16 @@ export default function ApplicantDNAReport({
 
       <section className={sectionCard}>
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-purple-600">Parent Psychology Report</p>
-        <h2 className={heading}>Understanding the Parent's Expectations</h2>
+        <h2 className={heading}>{parentLanguage === "hi" ? "अभिभावक की अपेक्षाओं को समझना" : "Understanding the Parent's Expectations"}</h2>
         <p className={body}>A clear summary of what the parent selected while sharing the admission enquiry.</p>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-purple-100 bg-purple-50/40 p-4">
-            <h3 className="text-sm font-black text-[#07142D]">Parent's Selections</h3>
-            {parentPsychology?.selectionGroups?.some(group => group.selections.length) || (parentPsychology?.selections?.length ?? 0) > 0 ? <div className="mt-3 space-y-3">{parentPsychology.selectionGroups.map((group, index) => <div key={index}><p className="text-[11px] font-extrabold text-slate-500">{group.question}</p><ul className="mt-1 space-y-1">{group.selections.map((selection, item) => <li key={`${index}-${item}`} className="flex gap-2 text-xs leading-5 text-slate-700"><span className="text-purple-500">•</span><span>{selection}</span></li>)}</ul></div>)}</div> : <p className="mt-2 text-xs text-slate-500">No parent expectation selections were recorded for this application.</p>}
+            <h3 className="text-sm font-black text-[#07142D]">{parentLanguage === "hi" ? parentQuestionTranslations.headings.selections : "Parent's Selections"}</h3>
+            {parentPsychology?.selectionGroups?.some(group => group.selections.length) || (parentPsychology?.selections?.length ?? 0) > 0 ? <div className="mt-3 space-y-3">{parentPsychology.selectionGroups.map((group, index) => <div key={index}><p className="text-[11px] font-extrabold text-slate-500">{translateParentQuestionText(group.question, parentLanguage)}</p><ul className="mt-1 space-y-1">{group.selections.map((selection, item) => <li key={`${index}-${item}`} className="flex gap-2 text-xs leading-5 text-slate-700"><span className="text-purple-500">•</span><span>{translateParentQuestionText(selection, parentLanguage)}</span></li>)}</ul></div>)}</div> : <p className="mt-2 text-xs text-slate-500">{parentLanguage === "hi" ? parentQuestionTranslations.headings.noSelections : "No parent expectation selections were recorded for this application."}</p>}
           </div>
           <div className="rounded-2xl border border-orange-100 bg-orange-50/40 p-4">
-            <h3 className="text-sm font-black text-[#07142D]">Identified Priorities</h3>
-            {parentPsychology?.priorities?.length ? <ul className="mt-3 space-y-2">{parentPsychology.priorities.map((priority,index)=><li key={priority} className="flex items-start gap-2 rounded-xl border border-orange-100 bg-white px-3 py-2.5 text-xs font-bold text-slate-700"><span className="text-orange-500">{index+1}.</span><span>{priority}</span></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No specific priorities could be identified from the selections.</p>}
+            <h3 className="text-sm font-black text-[#07142D]">{parentLanguage === "hi" ? parentQuestionTranslations.headings.priorities : "Identified Priorities"}</h3>
+            {parentPsychology?.priorities?.length ? <ul className="mt-3 space-y-2">{parentPsychology.priorities.map((priority,index)=><li key={priority} className="flex items-start gap-2 rounded-xl border border-orange-100 bg-white px-3 py-2.5 text-xs font-bold text-slate-700"><span className="text-orange-500">{index+1}.</span><span>{parentLanguage === "hi" ? (parentQuestionTranslations.priorityLabels[priority as keyof typeof parentQuestionTranslations.priorityLabels] ?? priority) : priority}</span></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">{parentLanguage === "hi" ? parentQuestionTranslations.headings.noPriorities : "No specific priorities could be identified from the selections."}</p>}
           </div>
         </div>
       </section>

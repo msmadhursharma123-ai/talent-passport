@@ -107,7 +107,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
     if (!applicant || busy) return;
     setBusy(true); setSaveError("");
     try {
-      const payloadKey = JSON.stringify({ applicant, answers });
+      const payloadKey = JSON.stringify({ applicant, answers, schoolName });
       if (!pendingSubmission.current || pendingSubmission.current.payloadKey !== payloadKey) {
         pendingSubmission.current = {
           payloadKey,
@@ -180,7 +180,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
           </>}
           {stage==="report" && report && applicant && <>
             <div className="admission-flow-toolbar"><button type="button" className="admission-text-button" onClick={resetNewApplicant}>＋ New applicant</button><span>Saved report · Application History</span></div>
-            <ApplicantDNAReport report={report} studentName={applicant.studentName} admissionClass={applicant.admissionClass}/>
+            <ApplicantDNAReport report={report} studentName={applicant.studentName} admissionClass={applicant.admissionClass} schoolName={schoolName} language={applicant.parentSelections?.language === "hi" ? "hi" : "en"}/>
           </>}
         </section>
         {tab==="challenge" && <AdmissionChallengeWorkspace onReportsReady={async(challenges,selected,dnaSnapshot)=>{if(!dnaSnapshot)throw new Error("The pinned DNA snapshot for this Challenge run is unavailable.");setChallengeReportViewer({applicant:{applicant_uuid:selected.applicant_uuid,student_name:selected.student_name,admission_class:selected.admission_class},dna:dnaSnapshot as AdmissionReportSnapshot,challenges});}} />}
@@ -223,7 +223,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
               >×</button>
             </header>
             <div className="admission-report-modal-content">
-              <ApplicantDNAReport report={historyReport.report} studentName={historyReport.row.student_name} admissionClass={historyReport.row.admission_class}/>
+              <ApplicantDNAReport report={historyReport.report} studentName={historyReport.row.student_name} admissionClass={historyReport.row.admission_class} schoolName={schoolName}/>
               {historyReport.challenges.map(challenge=><ChallengeReportSection key={challenge.report_uuid} report={challenge} dnaSnapshot={challenge.dna_snapshot} title={challenge.module==="six"?"Six Dimensions Challenge Report":"Academic Challenge Report"}/>)}
               <ScholarshipCouponPanel key={historyReport.row.applicant_uuid} applicantUuid={historyReport.row.applicant_uuid} exportBusy={historyPdfBusy}/><ScholarshipFeeReportHistory key={historyReport.row.applicant_uuid} applicantUuid={historyReport.row.applicant_uuid}/>
             </div>
@@ -238,7 +238,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
           </div>
         </div>}
       </main>
-      {challengeReportViewer && <div className="admission-report-modal-backdrop" role="presentation"><div ref={historyReportDialogRef} className="admission-report-modal" role="dialog" aria-modal="true" aria-labelledby="admission-combined-challenge-title" tabIndex={-1}><header className="admission-report-modal-header"><div><span className="admission-eyebrow">COMBINED TALENT DISCOVERY REPORT</span><h2 id="admission-combined-challenge-title">{challengeReportViewer.applicant.student_name} · Class {challengeReportViewer.applicant.admission_class}</h2></div><button type="button" className="admission-icon-button" aria-label="Close combined reports" onClick={()=>setChallengeReportViewer(null)}>×</button></header><div className="admission-report-modal-content"><section><h2>01 · New User DNA Report</h2><ApplicantDNAReport report={challengeReportViewer.dna} studentName={challengeReportViewer.applicant.student_name} admissionClass={challengeReportViewer.applicant.admission_class}/></section>{challengeReportViewer.challenges.filter(r=>r.module==="six").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="02 · Six Dimensions Challenge Report"/>)}{challengeReportViewer.challenges.filter(r=>r.module==="academic").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="03 · Academic Challenge Report"/>)}<ScholarshipCouponPanel key={challengeReportViewer.applicant.applicant_uuid} applicantUuid={challengeReportViewer.applicant.applicant_uuid}/><ScholarshipFeeReportHistory key={challengeReportViewer.applicant.applicant_uuid} applicantUuid={challengeReportViewer.applicant.applicant_uuid}/></div><footer className="admission-report-modal-footer"><button type="button" className="admission-secondary" onClick={()=>setChallengeReportViewer(null)}>Close Reports</button></footer></div></div>}
+      {challengeReportViewer && <div className="admission-report-modal-backdrop" role="presentation"><div ref={historyReportDialogRef} className="admission-report-modal" role="dialog" aria-modal="true" aria-labelledby="admission-combined-challenge-title" tabIndex={-1}><header className="admission-report-modal-header"><div><span className="admission-eyebrow">COMBINED TALENT DISCOVERY REPORT</span><h2 id="admission-combined-challenge-title">{challengeReportViewer.applicant.student_name} · Class {challengeReportViewer.applicant.admission_class}</h2></div><button type="button" className="admission-icon-button" aria-label="Close combined reports" onClick={()=>setChallengeReportViewer(null)}>×</button></header><div className="admission-report-modal-content"><section><h2>01 · New User DNA Report</h2><ApplicantDNAReport report={challengeReportViewer.dna} studentName={challengeReportViewer.applicant.student_name} admissionClass={challengeReportViewer.applicant.admission_class} schoolName={schoolName}/></section>{challengeReportViewer.challenges.filter(r=>r.module==="six").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="02 · Six Dimensions Challenge Report"/>)}{challengeReportViewer.challenges.filter(r=>r.module==="academic").map(r=><ChallengeReportSection key={r.report_uuid} report={r} dnaSnapshot={challengeReportViewer.dna} title="03 · Academic Challenge Report"/>)}<ScholarshipCouponPanel key={challengeReportViewer.applicant.applicant_uuid} applicantUuid={challengeReportViewer.applicant.applicant_uuid}/><ScholarshipFeeReportHistory key={challengeReportViewer.applicant.applicant_uuid} applicantUuid={challengeReportViewer.applicant.applicant_uuid}/></div><footer className="admission-report-modal-footer"><button type="button" className="admission-secondary" onClick={()=>setChallengeReportViewer(null)}>Close Reports</button></footer></div></div>}
       <footer className="admission-modal-footer"><span>Applicant records are separate from enrolled-student Talent Passports.</span><button type="button" className="admission-secondary" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} disabled={busy || scholarshipBusy || historyPdfBusy}>Close</button></footer>
     </div>
   </div>;

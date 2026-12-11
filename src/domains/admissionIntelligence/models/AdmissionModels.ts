@@ -16,6 +16,7 @@ export interface AdmissionApplicantInput {
     missingFromCurrentSchool: string[];
     schoolChoicePriorities: string[];
     otherReasons: { changingSchool?: string; missingFromSchool?: string; schoolPriorities?: string };
+    language?: "en" | "hi";
   };
 }
 
