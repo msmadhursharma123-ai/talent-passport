@@ -1,12 +1,79 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getStudentLiveReconciliationState,
-  submitStudentLiveReconciliation,
+  recordStudentLiveReconciliationCompletion,
+  normalizeLiveSubject,
   type LiveReconciliationSubject,
 } from "../repository/LiveDoubtReconciliationRepository";
+import { getCanonicalExamPreparationRows } from "../../examPreparationIntelligence/canonical/ExamPreparationCanonicalService";
+import StudentExamDoubtVerificationFlow from "../../studentExamDoubtVerification/components/StudentExamDoubtVerificationFlow";
+import type { StudentExamDoubtVerificationResolution } from "../../studentExamDoubtVerification/types/StudentExamDoubtVerificationTypes";
+import { requireIdentity } from "../../../services/identityService";
 
 interface Props {
   onSubmitted?: () => void;
+}
+
+/**
+ * Formats the original doubt-raised date using the same source-date precedence
+ * used by the Live/Exam Preparation historical-day logic. Deliberately excludes
+ * last_seen_at, updated_at, and resolved_at because those are not raised dates.
+ */
+function formatDoubtRaisedDate(doubt: LiveReconciliationSubject["doubts"][number]) {
+  const raw =
+    doubt.first_seen_at ??
+    doubt.source_submitted_at ??
+    doubt.latest_source_submitted_at ??
+    doubt.created_at ??
+    null;
+
+  if (!raw) return "Date unavailable";
+
+  const value = String(raw).trim();
+  let year: number;
+  let month: number;
+  let day: number;
+
+  // Preserve database DATE values as calendar dates; do not let the browser
+  // timezone shift a date-only value to the previous day.
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) {
+    year = Number(dateOnly[1]);
+    month = Number(dateOnly[2]);
+    day = Number(dateOnly[3]);
+  } else {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return "Date unavailable";
+
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(parsed);
+    year = Number(parts.find((part) => part.type === "year")?.value);
+    month = Number(parts.find((part) => part.type === "month")?.value);
+    day = Number(parts.find((part) => part.type === "day")?.value);
+  }
+
+  const valid = new Date(Date.UTC(year, month - 1, day));
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    valid.getUTCFullYear() !== year ||
+    valid.getUTCMonth() !== month - 1 ||
+    valid.getUTCDate() !== day
+  ) {
+    return "Date unavailable";
+  }
+
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
 }
 
 function buildInitialSelection(subjects: LiveReconciliationSubject[]) {
@@ -36,6 +103,15 @@ export default function LiveDoubtReconciliationGate({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
+  const [verificationQueue, setVerificationQueue] = useState<StudentExamDoubtVerificationResolution[]>([]);
+  const [verificationIndex, setVerificationIndex] = useState(0);
+  const [verificationError, setVerificationError] = useState("");
+  const [verificationRetry, setVerificationRetry] = useState(0);
+  const [verifiedCount, setVerifiedCount] = useState(0);
+  const [verifiedNotice, setVerifiedNotice] = useState<{ subtopicName: string } | null>(null);
+  const verifiedLiveDoubtIds = useRef<Set<string>>(new Set());
+  const [completionFailed, setCompletionFailed] = useState(false);
+  const processedVerificationIndexes = useRef<Set<number>>(new Set());
 
   async function load() {
     try {
@@ -133,47 +209,118 @@ export default function LiveDoubtReconciliationGate({
     return selected.length === 0 && !nothingResolved[subject.subjectName];
   });
 
-  async function submit() {
-    if (
-      submitting ||
-      subjects.length === 0 ||
-      subjectsWithoutResponse.length > 0
-    ) {
+  async function finishDailyCheck() {
+    const selectedBySubject = subjects.map((subject) => ({
+      subjectName: subject.subjectName,
+      presentedDoubtIds: subject.doubts.map((doubt) => doubt.id),
+      // Record successful V5 resolutions, not merely the student's original intent.
+      // Terminally blocked/failed selections remain unresolved and are excluded.
+      selectedDoubtIds: subject.doubts
+        .filter((doubt) => verifiedLiveDoubtIds.current.has(doubt.id))
+        .map((doubt) => doubt.id),
+    }));
+    await recordStudentLiveReconciliationCompletion(selectedBySubject);
+    setCompletionFailed(false);
+    setVerificationError("");
+    setVerificationQueue([]);
+    setSubjects([]);
+    onSubmitted?.();
+  }
+
+  async function advanceVerification(verified: boolean) {
+    if (processedVerificationIndexes.current.has(verificationIndex)) return;
+    processedVerificationIndexes.current.add(verificationIndex);
+    if (verified) {
+      const verifiedDoubt = verificationQueue[verificationIndex];
+      const verifiedId = verifiedDoubt?.liveRowId;
+      if (verifiedId) verifiedLiveDoubtIds.current.add(verifiedId);
+      setVerifiedCount((count) => count + 1);
+      setVerifiedNotice({ subtopicName: verifiedDoubt?.subtopicName?.trim() || "Selected subtopic" });
+
+      // Keep the successful resolution acknowledgement visible before moving
+      // to the next selected doubt or closing the popup. This delay is UI-only;
+      // V5 has already completed the resolution before onVerified is called.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 900));
+      setVerifiedNotice(null);
+    }
+    const nextIndex = verificationIndex + 1;
+    if (nextIndex >= verificationQueue.length) {
+      try {
+        await finishDailyCheck();
+      } catch (completionError: any) {
+        setVerifiedNotice(null);
+        setCompletionFailed(true);
+        setVerificationError(completionError?.message ?? "The daily check could not be recorded. Verified doubts remain resolved; please retry the daily completion.");
+      }
       return;
     }
+    setVerificationIndex(nextIndex);
+    setVerificationRetry((value) => value + 1);
+  }
 
+  async function submit() {
+    if (submitting || subjects.length === 0 || subjectsWithoutResponse.length > 0) return;
     setSubmitting(true);
     setError("");
-
+    setVerificationError("");
+    setVerifiedCount(0);
+    setVerifiedNotice(null);
+    verifiedLiveDoubtIds.current = new Set();
+    setCompletionFailed(false);
+    processedVerificationIndexes.current = new Set();
     try {
-      await submitStudentLiveReconciliation(
-        subjects.map((subject) => ({
-          subjectName: subject.subjectName,
-          presentedDoubtIds: subject.doubts.map(
-            (doubt) => doubt.id
-          ),
-          resolvedConcepts: subject.doubts
-            .filter((doubt) =>
-              (resolvedSelections[subject.subjectName] ?? []).includes(
-                doubt.id
-              )
-            )
-            .map((doubt) => doubt.doubt_concept),
-        }))
+      const selectedIds = new Set(
+        subjects.flatMap((subject) => resolvedSelections[subject.subjectName] ?? [])
       );
+      if (selectedIds.size === 0) {
+        await finishDailyCheck();
+        return;
+      }
 
-      setSubjects([]);
-      onSubmitted?.();
+      const identity = requireIdentity();
+      const canonicalRows = await getCanonicalExamPreparationRows({ scope: "student" });
+      const queue: StudentExamDoubtVerificationResolution[] = [];
+      for (const subject of subjects) {
+        for (const doubt of subject.doubts) {
+          if (!selectedIds.has(doubt.id)) continue;
+          const matches = canonicalRows.filter((row) => row.liveRowId === doubt.id);
+          if (matches.length !== 1) {
+            throw new Error(`A selected doubt could not be matched to exactly one canonical Exam Preparation row (${doubt.id}). No verification was started.`);
+          }
+          const row = matches[0];
+          if (
+            row.studentUuid !== identity.studentUuid ||
+            !row.teacherAssignmentUuid ||
+            !row.dailyLogUuid ||
+            !doubt.teacher_assignment_uuid ||
+            !doubt.daily_log_uuid ||
+            row.teacherAssignmentUuid !== doubt.teacher_assignment_uuid ||
+            row.dailyLogUuid !== doubt.daily_log_uuid ||
+            row.liveRowId !== doubt.id ||
+            normalizeLiveSubject(row.subjectName) !==
+              normalizeLiveSubject(doubt.subject_name)
+          ) {
+            throw new Error(`The selected doubt's canonical identity or originating Daily Log could not be validated (${doubt.id}). It remains unresolved.`);
+          }
+          const pendingDoubtId = row.pendingDoubtId || null;
+          queue.push({
+            canonicalRowId: pendingDoubtId ?? `live-${doubt.id}`,
+            pendingDoubtId,
+            liveRowId: doubt.id,
+            studentUuid: identity.studentUuid,
+            teacherAssignmentUuid: row.teacherAssignmentUuid,
+            subjectName: row.subjectName,
+            topicName: row.topicName,
+            subtopicName: row.conceptName,
+            canonicalDate: row.canonicalDate,
+          });
+        }
+      }
+      setVerificationQueue(queue);
+      setVerificationIndex(0);
+      setVerificationRetry((value) => value + 1);
     } catch (submitError: any) {
-      console.error(
-        "LIVE DOUBT RECONCILIATION SUBMISSION FAILED",
-        submitError
-      );
-
-      setError(
-        submitError?.message ??
-          "Unable to save your reconciliation. Please try again."
-      );
+      setError(submitError?.message ?? "Unable to prepare strict V5 verification. No selected doubt was resolved.");
     } finally {
       setSubmitting(false);
     }
@@ -217,6 +364,60 @@ export default function LiveDoubtReconciliationGate({
           >
             Retry verification
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (verificationQueue.length > 0) {
+    const current = verificationQueue[verificationIndex];
+    return (
+      <div className="fixed inset-0 z-[100000] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-2 sm:p-4" role="dialog" aria-modal="true">
+        <div className="w-full max-w-[560px] rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[9px] font-black uppercase tracking-wider text-orange-600">Strict V5 Multi-Cross Verification</p>
+              <h2 className="text-base font-black text-slate-900">Doubt {verificationIndex + 1} of {verificationQueue.length}</h2>
+            </div>
+            <span className="text-xs font-bold text-slate-500">{verifiedCount} verified</span>
+          </div>
+          <div className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/80 px-3 py-2">
+            <p className="text-[8px] font-black uppercase tracking-[0.16em] text-indigo-500">Selected subtopic</p>
+            <p className="mt-0.5 break-words text-[12px] font-extrabold leading-5 text-[#243B73]">
+              {current.subtopicName?.trim() || "Subtopic not available"}
+            </p>
+            {current.topicName?.trim() ? (
+              <p className="mt-0.5 text-[9px] font-semibold text-slate-500">Topic: {current.topicName}</p>
+            ) : null}
+          </div>
+          {verifiedNotice ? (
+            <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
+              <p className="text-[12px] font-black text-emerald-800">✓ Doubt resolved successfully</p>
+              <p className="mt-0.5 break-words text-[10px] font-semibold text-emerald-700">{verifiedNotice.subtopicName}</p>
+            </div>
+          ) : null}
+          {verificationError ? (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+              {verificationError}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-black text-white" onClick={() => { if (completionFailed) { void finishDailyCheck().catch((retryError: any) => setVerificationError(retryError?.message ?? "Daily completion retry failed.")); } else { setVerificationError(""); setVerificationRetry((value) => value + 1); } }}>{completionFailed ? "Retry daily completion" : "Retry current verification"}</button>
+              </div>
+            </div>
+          ) : (
+            <StudentExamDoubtVerificationFlow
+              key={`${current.liveRowId}-${verificationRetry}`}
+              resolution={current}
+              strictV5
+              onVerified={() => { void advanceVerification(true); }}
+              onContinue={() => { void advanceVerification(false); }}
+              onError={(flowError) => {
+                const code = String((flowError as any)?.code ?? "");
+                if (code === "QUESTION_SET_CHANGED" || code === "55000" || code === "23514") return;
+                setVerificationError(String((flowError as Error)?.message ?? "V5 verification is temporarily unavailable. Retry before completing the daily check."));
+              }}
+            />
+          )}
+          <p className="mt-3 text-[10px] font-semibold text-slate-500">A doubt is resolved only by successful V5 verification. Failed or blocked doubts remain unresolved. The daily check is recorded after every selected doubt has been processed.</p>
         </div>
       </div>
     );
@@ -410,15 +611,20 @@ export default function LiveDoubtReconciliationGate({
                             ✓
                           </span>
 
-                          <span
-                            className="min-w-0 flex-1 text-[9px] font-bold leading-3.5"
-                            style={{
-                              color: checked
-                                ? "#166534"
-                                : "#475569",
-                            }}
-                          >
-                            {doubt.doubt_concept}
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className="block break-words text-[9px] font-bold leading-3.5"
+                              style={{
+                                color: checked
+                                  ? "#166534"
+                                  : "#475569",
+                              }}
+                            >
+                              {doubt.doubt_concept}
+                            </span>
+                            <span className="mt-0.5 block text-[8px] font-semibold leading-3 text-slate-400">
+                              Raised: {formatDoubtRaisedDate(doubt)}
+                            </span>
                           </span>
                         </button>
                       );

@@ -19,6 +19,8 @@ interface Props {
   onVerified: () => void | Promise<void>;
   onContinue: (outcome: "UNRESOLVED" | "BLOCKED") => void;
   onError?: (error: unknown) => void;
+  /** Strict V5 mode disables the historical compatibility resolver. */
+  strictV5?: boolean;
 }
 
 function toQuestion(
@@ -76,6 +78,7 @@ export default function StudentExamDoubtVerificationFlow({
   onVerified,
   onContinue,
   onError,
+  strictV5 = false,
 }: Props) {
   const [sessionUuid, setSessionUuid] = useState("");
   const [questions, setQuestions] = useState<StudentExamDoubtVerificationQuestion[]>([]);
@@ -138,7 +141,7 @@ export default function StudentExamDoubtVerificationFlow({
           setFailed(true);
         }
       } catch (loadError) {
-        if (isIncompleteCrossQuestionSetError(loadError)) {
+        if (!strictV5 && isIncompleteCrossQuestionSetError(loadError)) {
           try {
             const capability = await tryResolveHistoricalExamDoubt(resolution);
             if (cancelled) return;
@@ -165,6 +168,11 @@ export default function StudentExamDoubtVerificationFlow({
           onError?.(loadError);
           return;
         }
+        if (strictV5 && isIncompleteCrossQuestionSetError(loadError)) {
+          setError("The originating Cross Question set is incomplete. Strict V5 verification is required, so this doubt remains unresolved.");
+          setErrorCanContinue(true);
+          return;
+        }
         setError(
           String(
             (loadError as Error)?.message ||
@@ -183,7 +191,7 @@ export default function StudentExamDoubtVerificationFlow({
     return () => {
       cancelled = true;
     };
-  }, [resolution.canonicalRowId, resolution.pendingDoubtId, resolution.liveRowId, retryNonce]);
+  }, [resolution.canonicalRowId, resolution.pendingDoubtId, resolution.liveRowId, retryNonce, strictV5]);
 
   async function answer(
     question: MultiCrossQuestion,
@@ -283,21 +291,54 @@ export default function StudentExamDoubtVerificationFlow({
   }
 
   if (failed) {
+    const livePopupFailureStyle = strictV5;
     return (
       <div className="student-resolve-raised-message-panel">
-        <div className="student-resolve-raised-message-title">
+        <div
+          className="student-resolve-raised-message-title"
+          style={livePopupFailureStyle ? { color: "#B91C1C" } : undefined}
+        >
           Doubt not resolved
         </div>
-        <div className="student-resolve-raised-message-copy">
+        <div
+          className="student-resolve-raised-message-copy"
+          style={livePopupFailureStyle ? { color: "#B91C1C" } : undefined}
+        >
           {cooldownUntil
             ? `The verification answer was incorrect or this exact doubt is already on cooldown. You can try this exact doubt again after ${formatEligibility(cooldownUntil)}.`
             : "This exact doubt was not resolved. No canonical Exam Preparation state was changed."}
         </div>
-        <div className="student-resolve-raised-message-actions">
+        <div
+          className="student-resolve-raised-message-actions"
+          style={livePopupFailureStyle ? {
+            display: "flex",
+            justifyContent: "center",
+            width: "100%",
+            marginTop: 20,
+          } : undefined}
+        >
           <button
             type="button"
             className="student-resolve-raised-primary-button"
             onClick={() => onContinue("UNRESOLVED")}
+            style={livePopupFailureStyle ? {
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "min(100%, 220px)",
+              minHeight: 42,
+              padding: "0 24px",
+              border: "1px solid #EA580C",
+              borderRadius: 12,
+              background: "linear-gradient(135deg, #F97316 0%, #EA580C 100%)",
+              color: "#FFFFFF",
+              fontSize: 12,
+              fontWeight: 900,
+              letterSpacing: "0.08em",
+              boxShadow: "0 8px 18px rgba(234, 88, 12, 0.24)",
+              cursor: "pointer",
+              transition: "transform 140ms ease, box-shadow 140ms ease",
+            } : undefined}
           >
             CONTINUE
           </button>

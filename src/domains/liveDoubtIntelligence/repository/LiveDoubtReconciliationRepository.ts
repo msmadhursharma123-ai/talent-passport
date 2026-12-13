@@ -64,6 +64,23 @@ function normalize(value: unknown) {
     .replace(/\s+/g, " ");
 }
 
+// Subject normalization is deliberately limited to the same six ASCII
+// whitespace characters normalized by tp_live_subject_normalize() in SQL.
+// Keeping this separate from the broader concept normalizer prevents an
+// unrelated change to existing Live concept matching behavior.
+export function normalizeLiveSubject(value: unknown) {
+  return String(value ?? "")
+    .replace(/[ \t\n\v\f\r]+/g, " ")
+    .replace(/^ +| +$/g, "")
+    .toLowerCase();
+}
+
+function normalizeLiveSubjectLabel(value: unknown) {
+  return String(value ?? "")
+    .replace(/[ \t\n\v\f\r]+/g, " ")
+    .replace(/^ +| +$/g, "");
+}
+
 function normalizeId(value: unknown) {
   const normalized = String(value ?? "").trim();
   return normalized || null;
@@ -1374,22 +1391,30 @@ export async function getStudentLiveReconciliationState(): Promise<LiveReconcili
     }
 
     const rows = await getStudentLiveDoubtRows();
-    const bySubject = new Map<string, LiveDoubtRow[]>();
+    // Match the SQL completion RPC's canonical subject normalization. Without
+    // collapsing internal whitespace here, "Math  Science" and "Math Science"
+    // become separate client groups but one server subject, making a completed
+    // check impossible to record after V5 resolutions have already committed.
+    const bySubject = new Map<string, { subjectName: string; doubts: LiveDoubtRow[] }>();
 
     for (const row of rows) {
       if (!row.is_unresolved) continue;
 
-      const subject = String(row.subject_name ?? "").trim();
+      const subject = normalizeLiveSubjectLabel(row.subject_name);
       if (!subject) continue;
+      const normalizedSubject = normalizeLiveSubject(subject);
 
-      const list = bySubject.get(subject) ?? [];
-      list.push(row);
-      bySubject.set(subject, list);
+      const group = bySubject.get(normalizedSubject) ?? {
+        subjectName: subject,
+        doubts: [],
+      };
+      group.doubts.push(row);
+      bySubject.set(normalizedSubject, group);
     }
 
     const eligibleSubjects: LiveReconciliationSubject[] = [];
 
-    for (const [subjectName, doubts] of bySubject.entries()) {
+    for (const { subjectName, doubts } of bySubject.values()) {
       const sorted = [...doubts].sort(
         (a, b) =>
           latestSourceTime(a) - latestSourceTime(b) ||
@@ -1420,6 +1445,26 @@ export async function getStudentLiveReconciliationState(): Promise<LiveReconcili
     }
     throw error;
   }
+}
+
+
+/**
+ * Records completion of the Live Learning Check without resolving any doubt.
+ * Resolution is exclusively performed by the V5 verification RPC per doubt.
+ */
+export async function recordStudentLiveReconciliationCompletion(
+  subjects: Array<{ subjectName: string; presentedDoubtIds: string[]; selectedDoubtIds: string[] }>
+) {
+  const identity = requireIdentity();
+  const checkDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
+  const { data, error } = await client().rpc(
+    "record_student_live_reconciliation_completion_v1",
+    { p_student_uuid: identity.studentUuid, p_check_date: checkDate, p_subjects: subjects }
+  );
+  if (error) throw error;
+  return data;
 }
 
 export async function submitStudentLiveReconciliation(
