@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import StudentMasterclassPanel from "../domains/studentMasterclass/components/StudentMasterclassPanel";
 
@@ -10,8 +10,8 @@ import {
   requireIdentity,
 } from "../services/identityService";
 
-import StudentExamPreparation
-from "../domains/teacherIntelligence/pages/StudentExamPreparation";
+import StudentExamPreparation, { type StudentExamPreparationInsightFilters } from "../domains/teacherIntelligence/pages/StudentExamPreparation";
+import StudentMyLearningPage from "../domains/portalInsights/components/StudentMyLearningPage";
 
 import {
   getStudentProgressTracker,
@@ -23,6 +23,8 @@ import {
 } from "../domains/liveDoubtIntelligence/service/LiveStudentProgressTracker";
 
 export default function ProgressTracker() {
+  const [insightFilters, setInsightFilters] = useState<StudentExamPreparationInsightFilters | null>(null);
+  const updateInsightFilters = useCallback((next: StudentExamPreparationInsightFilters | null) => setInsightFilters(next), []);
 
   const identity =
     requireIdentity();
@@ -931,7 +933,8 @@ export default function ProgressTracker() {
 
       {/* Academic Ledger */}
 
-      <StudentExamPreparation />
+      <StudentExamPreparation onInsightFiltersChange={updateInsightFilters} />
+      <StudentMyLearningPage filters={insightFilters ? { ...insightFilters } : null} />
 
     </div>
 

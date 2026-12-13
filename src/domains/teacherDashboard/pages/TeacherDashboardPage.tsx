@@ -11,6 +11,7 @@ import type {
   TeacherDashboardDataFilters,
 } from "../types/TeacherDashboardModels";
 import "./teacherDashboard.css";
+import TeacherClassroomInsightsPage from "../../portalInsights/components/TeacherClassroomInsightsPage";
 
 type CardKey = "students" | "logs" | "doubts" | "closure" | "topics" | "subtopics" | "lessons" | "worksheets" | "unitTests" | "examPapers";
 interface CardDefinition { key: CardKey; title: string; subtitle: string; icon: string; value: number | null; format?: "percent"; }
@@ -305,6 +306,7 @@ export default function TeacherDashboardPage() {
         </>
       ) : null}
 
+      <TeacherClassroomInsightsPage filters={{ assignmentUuid: dashboardFilters.assignmentUuid, startDate: dashboardFilters.startDate, endDate: dashboardFilters.endDate, periodMode }} />
       {selectedCard && snapshot && !loading ? <CardDetailModal cardKey={selectedCard} snapshot={snapshot} onClose={() => setSelectedCard(null)} /> : null}
       {selectedAssignment && snapshot && !loading ? <ChapterDetailModal assignment={selectedAssignment} rows={snapshot.chaptersByAssignment[selectedAssignment.assignmentUuid] ?? []} unassignedDoubts={snapshot.unassignedChapterDoubtsByAssignment[selectedAssignment.assignmentUuid] ?? null} onClose={() => setSelectedAssignment(null)} /> : null}
     </div>

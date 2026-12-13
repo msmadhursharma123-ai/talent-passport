@@ -28,6 +28,7 @@ import SchoolWeeklyMeetingInsights from "../components/weeklyMeetingInsights/Sch
 import SchoolAnalyticsLoadingPopup from "../components/SchoolAnalyticsLoadingPopup";
 import TrackRecordModal from "../../trackRecord/TrackRecordModal";
 import NewEnrollmentApplicationPopup from "../../admissionIntelligence/pages/NewEnrollmentApplicationPopup";
+import SchoolInsightsPage from "../../portalInsights/components/SchoolInsightsPage";
 
 type RangeValue = "30" | "60" | "90" | "custom";
 type SortKey =
@@ -47,7 +48,9 @@ const metricColors = {
 };
 
 function classroomKey(row: SchoolClassroomHealthRow) {
-  return `${row.className}|||${row.sectionName}`;
+  // Encode the class and section as a tuple. A delimiter-based key can collide
+  // when either source value itself contains that delimiter.
+  return JSON.stringify([String(row.className ?? ""), String(row.sectionName ?? "")]);
 }
 
 function classroomLabel(row: SchoolClassroomHealthRow) {
@@ -1445,6 +1448,14 @@ export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void 
       <SchoolMorningBrief />
 
       <SchoolWeeklyMeetingInsights />
+
+      {selectedPeriod && !loading && !error ? <SchoolInsightsPage filters={{
+        startDate: selectedPeriod.startDate,
+        endDate: selectedPeriod.endDate,
+        classKeys: selectedClasses,
+        subjectName: subject,
+        teacherUuid: teacher,
+      }} /> : null}
 
       {showPostManager && (
         <div

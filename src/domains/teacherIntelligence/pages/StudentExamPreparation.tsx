@@ -75,7 +75,8 @@ function buildDateRange(
   );
 }
 
-export default function StudentExamPreparation() {
+export interface StudentExamPreparationInsightFilters { startDate: string; endDate: string; subjectName: string; }
+export default function StudentExamPreparation({ onInsightFiltersChange }: { onInsightFiltersChange?: (filters: StudentExamPreparationInsightFilters | null) => void } = {}) {
   const [data, setData] = useState<ExamPreparationData | null>(null);
   const [subjectOptions, setSubjectOptions] = useState<string[]>(["All Subjects"]);
   const [selectedSubject, setSelectedSubject] = useState(ALL_SUBJECTS);
@@ -84,6 +85,16 @@ export default function StudentExamPreparation() {
   const [customEnd, setCustomEnd] = useState("");
   const [loading, setLoading] = useState(true);
   const [reraiseMarkerSet, setReraiseMarkerSet] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const range = buildDateRange(timeFilter, customStart, customEnd);
+    if (!range) { onInsightFiltersChange?.(null); return; }
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const endExclusive = "endDateExclusive" in range ? range.endDateExclusive : undefined;
+    const startDate = "startDate" in range ? range.startDate : undefined;
+    const endDate = endExclusive ? new Date(new Date(`${endExclusive}T00:00:00Z`).getTime() - 86400000).toISOString().slice(0, 10) : today;
+    onInsightFiltersChange?.({ startDate: startDate || "1900-01-01", endDate, subjectName: selectedSubject });
+  }, [selectedSubject, timeFilter, customStart, customEnd, onInsightFiltersChange]);
 
   async function loadReraiseMarkers() {
     try {
