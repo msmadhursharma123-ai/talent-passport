@@ -13,7 +13,7 @@
 .sml-load-more{display:block;margin:8px auto 14px;padding:9px 14px;border:1px solid #FED7AA;border-radius:9px;background:#FFF7ED;color:#C2410C;font-size:10px;font-weight:850;cursor:pointer}.sml-load-more:hover{background:#FFEDD5}
 
 @media(max-width:700px){.sml-grid{grid-template-columns:1fr}}
-.sml-chart{overflow-y:auto;overscroll-behavior:contain}
+.sml-chart{overflow-y:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto}
 
 /* V18 responsive chart readability and embedded-section spacing */
 .sml-page,.tci-page,.si8-page{width:100%;max-width:100%;min-width:0;margin-top:28px;padding:clamp(12px,2vw,24px);box-sizing:border-box}
@@ -29,7 +29,7 @@
 
 /* V22: charts remain legible on phones; users can pan horizontally and
    vertically without clipping plot labels, legends, or long category lists. */
-.sml-chart{max-height:430px;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#B8C7D8 #F1F5F9}
+.sml-chart{max-height:430px;overflow:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#B8C7D8 #F1F5F9}
 .sml-chart>.recharts-responsive-container{min-width:0}
 .sml-chart>div>.recharts-responsive-container{min-width:0}
 @media(max-width:900px){
@@ -50,7 +50,7 @@
 
 /* V23: increase chart breathing room while preserving two-axis touch scrolling. */
 .sml-card{min-height:470px}
-.sml-chart{height:390px;min-height:350px;max-height:540px;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.sml-chart{height:390px;min-height:350px;max-height:540px;overflow:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 .sml-chart>div{min-width:760px}
 .sml-chart>.recharts-responsive-container,.sml-chart>div>.recharts-responsive-container{min-width:760px}
 @media(max-width:900px){
@@ -63,3 +63,11 @@
   .sml-chart{height:370px;min-height:330px;max-height:500px;margin-top:12px}
   .sml-chart>div,.sml-chart>.recharts-responsive-container,.sml-chart>div>.recharts-responsive-container{min-width:700px}
 }
+
+/* Clean UI V1: more separation between chart categories and labels. */
+.sml-card{min-height:520px}
+.sml-chart{height:440px;min-height:400px;max-height:560px;padding:4px 2px 8px;box-sizing:border-box}
+.sml-chart .recharts-cartesian-axis-tick-value{font-size:11px}
+.sml-chart .recharts-legend-item-text{font-size:11px}
+@media(max-width:900px){.sml-card{min-height:500px}.sml-chart{height:430px;min-height:390px;max-height:540px}}
+@media(max-width:600px){.sml-card{min-height:480px;padding:17px 14px 15px}.sml-chart{height:410px;min-height:370px;max-height:500px;margin-top:14px}.sml-chart .recharts-cartesian-axis-tick-value{font-size:11px}.sml-chart .recharts-legend-item-text{font-size:11px}}

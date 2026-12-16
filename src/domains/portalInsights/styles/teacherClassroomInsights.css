@@ -9,7 +9,7 @@
 .tci-chapter-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}.tci-chapter-strip button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:9px 10px;border:1px solid #E2E8F0;border-radius:9px;background:#F8FAFC;text-align:left;cursor:pointer}.tci-chapter-strip b{overflow:hidden;color:#294765;font-size:9px;text-overflow:ellipsis;white-space:nowrap}.tci-chapter-strip span{flex:0 0 auto;color:#748397;font-size:9px}@media(max-width:600px){.tci-chapter-strip{grid-template-columns:1fr}}
 
 @media(max-width:700px){.tci-grid{grid-template-columns:1fr}.tci-panel-wide{grid-column:auto}}
-.tci-chart{overflow-y:auto;overscroll-behavior:contain}
+.tci-chart{overflow-y:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto}
 
 /* V18 responsive chart readability and embedded-section spacing */
 .sml-page,.tci-page,.si8-page{width:100%;max-width:100%;min-width:0;margin-top:28px;padding:clamp(12px,2vw,24px);box-sizing:border-box}
@@ -24,7 +24,7 @@
 
 
 /* V22: mobile-first chart viewport with two-axis touch scrolling. */
-.tci-chart{max-height:430px;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#B8C7D8 #F1F5F9}
+.tci-chart{max-height:430px;overflow:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#B8C7D8 #F1F5F9}
 .tci-chart>.recharts-responsive-container{min-width:0}
 .tci-chart>div>.recharts-responsive-container{min-width:0}
 @media(max-width:900px){
@@ -46,7 +46,7 @@
 
 /* V23: increase chart breathing room and keep long category labels scrollable. */
 .tci-panel{min-height:470px}
-.tci-chart{height:390px;min-height:350px;max-height:540px;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.tci-chart{height:390px;min-height:350px;max-height:540px;overflow:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 .tci-chart>div{min-width:760px}
 .tci-chart>.recharts-responsive-container,.tci-chart>div>.recharts-responsive-container{min-width:760px}
 @media(max-width:900px){
@@ -59,3 +59,11 @@
   .tci-chart{height:370px;min-height:330px;max-height:500px;margin-top:12px}
   .tci-chart>div,.tci-chart>.recharts-responsive-container,.tci-chart>div>.recharts-responsive-container{min-width:700px}
 }
+
+/* Clean UI V1: more separation between chart categories and labels. */
+.tci-panel{min-height:520px}
+.tci-chart{height:440px;min-height:400px;max-height:560px;padding:4px 2px 8px;box-sizing:border-box}
+.tci-chart .recharts-cartesian-axis-tick-value{font-size:11px}
+.tci-chart .recharts-legend-item-text{font-size:11px}
+@media(max-width:900px){.tci-panel{min-height:500px}.tci-chart{height:430px;min-height:390px;max-height:540px}}
+@media(max-width:600px){.tci-panel{min-height:480px;padding:17px 14px 15px}.tci-chart{height:410px;min-height:370px;max-height:500px;margin-top:14px}.tci-chart .recharts-cartesian-axis-tick-value{font-size:11px}.tci-chart .recharts-legend-item-text{font-size:11px}}
