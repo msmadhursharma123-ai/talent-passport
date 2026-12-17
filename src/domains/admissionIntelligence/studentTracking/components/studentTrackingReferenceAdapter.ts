@@ -40,3 +40,25 @@ export const subtopicReference: readonly SubtopicSignal[] = [
 {label:"what is shine · English",count:1}
 ] as const;
 export const subtopicChartMaximum = 2;
+
+
+/**
+ * Illustrative-only chart values for the School Admin counselling showcase.
+ * These are not copied from a student record and must never be presented as
+ * an applicant's actual doubt ages or weekly understanding history.
+ */
+export const illustrativeDoubtWaiting = [
+  { label: "0–7 days", count: 3 },
+  { label: "8–30 days", count: 5 },
+  { label: "31–90 days", count: 2 },
+  { label: "90+ days", count: 1 },
+  { label: "Date needs review", count: 1 },
+] as const;
+
+export const illustrativeUnderstandingTrend = [
+  { week: "Week 1", complete: 5, partial: 3, notUnderstood: 2 },
+  { week: "Week 2", complete: 6, partial: 2, notUnderstood: 2 },
+  { week: "Week 3", complete: 7, partial: 2, notUnderstood: 1 },
+  { week: "Week 4", complete: 6, partial: 3, notUnderstood: 1 },
+  { week: "Week 5", complete: 8, partial: 1, notUnderstood: 1 },
+] as const;
