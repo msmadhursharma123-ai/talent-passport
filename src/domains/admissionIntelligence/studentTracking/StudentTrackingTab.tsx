@@ -3,6 +3,9 @@ import { traditionalJourney, talentPassportJourney } from "./data/studentTrackin
 import { studentPortalScreenshots } from "./data/studentPortalScreenshots";
 import type { JourneyCheckpoint } from "./types/studentTracking.types";
 import Loop1InteractiveDemo from "./components/Loop1InteractiveDemo";
+import StudentTrackingLearningIntelligenceView from "./components/StudentTrackingLearningIntelligenceView";
+import StudentTrackingProgressTrackerView from "./components/StudentTrackingProgressTrackerView";
+import "./styles/studentTrackingShowcaseV11.css";
 import "./styles/studentTracking.css";
 
 type StudentTrackingTabProps = { onLogout: () => void; schoolName: string };
@@ -243,7 +246,7 @@ function LiveDemoPanel({ onLogout }: LiveDemoPanelProps) {
 
 export default function StudentTrackingTab({ onLogout, schoolName }: StudentTrackingTabProps) {
   const [activeSection, setActiveSection] = useState("journey");
-  const sections = useMemo(() => [{id:"journey",label:"The two journeys"},{id:"loop1",label:"Daily lesson experience"},{id:"screenshots",label:"Student Portal"},{id:"live",label:"Live demo"}], []);
+  const sections = useMemo(() => [{id:"journey",label:"The two journeys"},{id:"loop1",label:"Daily lesson experience"},{id:"learning",label:"Learning Intelligence"},{id:"progress",label:"My progress tracker"},{id:"screenshots",label:"Student Portal"},{id:"live",label:"Live demo"}], []);
   const goTo = (id: string) => { setActiveSection(id); const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches; document.getElementById(`st-section-${id}`)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); };
   return <div className="st-shell">
     <header className="st-hero"><div className="st-hero-glow st-glow-a"/><div className="st-hero-glow st-glow-b"/><div className="st-hero-content"><span className="st-hero-kicker"><i/> YOUR SCHOOL · EVERY STUDENT MATTERS</span><h2>{schoolName.trim() || "Your school"} <em>tracks the student like no other school does.</em></h2><p>Track students with 100% doubt visibility.</p><div className="st-hero-actions"><button type="button" onClick={() => goTo("journey")}>Explore the journey <span>↓</span></button><span><b>01</b> Compare the journeys <i/> <b>02</b> See daily feedback <i/> <b>03</b> See the real portal</span></div></div><div className="st-hero-visual" aria-hidden="true"><div className="st-hero-ring st-ring-outer"/><div className="st-hero-ring st-ring-inner"/><div className="st-hero-orbit-dot dot-red"/><div className="st-hero-orbit-dot dot-green"/><div className="st-hero-core"><span>TP</span><b>Learning<br/>visibility</b><small>EVERY SCHOOL DAY</small></div><div className="st-hero-float st-float-top"><span>✓</span><div><b>Daily feedback</b><small>Student voice</small></div></div><div className="st-hero-float st-float-bottom"><span>↗</span><div><b>Teacher insight</b><small>Timely follow-up</small></div></div></div></header>
@@ -255,6 +258,8 @@ export default function StudentTrackingTab({ onLogout, schoolName }: StudentTrac
         <JourneyRoad kind="traditional" checkpoints={traditionalJourney}/><div className="st-road-transition"><span>THE SHIFT</span><b>Don't wait for the examination to discover a learning gap.</b></div><JourneyRoad kind="talent" checkpoints={talentPassportJourney}/>
       </section>
       <div id="st-section-loop1"><Loop1InteractiveDemo/></div>
+      <div id="st-section-learning"><StudentTrackingLearningIntelligenceView/></div>
+      <div id="st-section-progress"><StudentTrackingProgressTrackerView/></div>
       <section className="st-closing-note"><span>THE TALENT PASSPORT PROMISE</span><h3>We capture the student's understanding of the taught content — not just whether the homework was completed.</h3><p>A clearer daily signal gives teachers an opportunity to respond while the lesson is still fresh.</p></section>
       <div id="st-section-screenshots"><ScreenshotGallery/></div>
       <div id="st-section-live"><LiveDemoPanel onLogout={onLogout}/></div>

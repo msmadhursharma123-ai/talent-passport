@@ -1,0 +1,77 @@
+
+.st-v7-provenance{margin:10px 0;padding:8px 10px;border:1px solid #dbeafe;border-radius:9px;background:#eff6ff;color:#1e40af;font-size:10px;font-weight:750;line-height:1.5}.st-v7-learning,.st-v7-progress{min-width:0;max-width:100%;margin-top:24px}.st-v7-metric.st-v7-cyan{border-color:#cffafe;background:#ecfeff;color:#0e7490}.st-v7-metric.st-v7-green{border-color:#dcfce7;background:#f0fdf4;color:#15803d}.st-v7-metric.st-v7-amber{border-color:#fef3c7;background:#fffbeb;color:#b45309}.st-v7-metric.st-v7-rose{border-color:#ffe4e6;background:#fff1f2;color:#be123c}.st-v7-signal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.st-v7-bars{display:grid;gap:10px;margin-top:16px}.st-v7-bar-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(36px,32%) auto;align-items:center;gap:9px;font-size:10px;color:#475569}.st-v7-bar-row span{min-width:0;overflow-wrap:anywhere}.st-v7-bar-row i{display:block;height:12px;border-radius:99px;background:#f59e0b}.st-v7-bar-row i.is-attention{background:#dc5656}.st-v7-bar-row i.is-clear{background:#16a34a}.st-v7-bar-row b{font-size:10px;color:#0f766e}.st-v7-subtopics{display:grid;gap:8px;margin:15px 0 0;padding:0;list-style:none}.st-v7-subtopics li{padding:10px 12px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;color:#334155;font-size:10px;line-height:1.5;overflow-wrap:anywhere}.st-v7-progress .scb-heading{flex-wrap:wrap}.st-v7-progress .scb-count{white-space:normal}.st-v7-progress .scb-table-wrap:focus-visible,.st-v7-learning [tabindex="0"]:focus-visible{outline:3px solid #2563eb;outline-offset:2px}.st-v7-learning .tp-learning-attention-table{min-width:420px;width:100%}.st-v7-learning .tp-learning-attention-table th,.st-v7-learning .tp-learning-attention-table td{max-width:260px;overflow-wrap:anywhere}.st-v7-learning .tp-learning-subject-item{gap:8px}.st-v7-learning .tp-learning-subject-item span:first-child{overflow-wrap:anywhere}.st-v7-learning .tp-learning-intelligence-grid>*{min-width:0}@media(min-width:768px) and (max-width:1023px){.st-v7-signal-grid{grid-template-columns:1fr}.st-v7-learning,.st-v7-progress{margin-top:20px}}@media(max-width:767px){.st-v7-learning,.st-v7-progress{margin-top:16px}.st-v7-signal-grid{grid-template-columns:minmax(0,1fr);gap:10px}.st-v7-learning .tp-learning-intelligence-grid{grid-template-columns:minmax(0,1fr)}.st-v7-learning .tp-learning-subject-card,.st-v7-learning .tp-learning-consistency-card{padding:11px}.st-v7-learning .tp-learning-attention-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.st-v7-progress .scb-heading{align-items:flex-start}.st-v7-progress .scb-heading>div{min-width:0;flex:1 1 190px}.st-v7-progress .scb-heading h3{overflow-wrap:anywhere}.st-v7-progress .scb-count{flex:0 1 auto;max-width:100%}.st-v7-bar-row{grid-template-columns:minmax(0,1fr) 56px auto;gap:7px}.st-v7-bar-row span{font-size:9px}.st-v7-subtopics li{font-size:9px}}@media(prefers-reduced-motion:reduce){.st-v7-learning *,.st-v7-progress *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* Exact responsive layout rules extracted from TalentPassport.tsx Learning Intelligence. */
+.st-v7-learning.tp-learning-section{width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:clip}
+.st-v7-learning .tp-learning-intelligence-grid{width:100%;min-width:0;max-width:100%}
+.st-v7-learning .tp-learning-subject-card,.st-v7-learning .tp-learning-consistency-card{width:100%;min-width:0;max-width:100%}
+.st-v7-learning .tp-learning-subject-list{width:100%;min-width:0;max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+.st-v7-learning .tp-learning-subject-item{min-width:0;max-width:100%}
+.st-v7-learning .tp-learning-attention-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto!important;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:thin}
+.st-v7-learning .tp-learning-attention-table{width:max-content;min-width:560px;border-spacing:0}
+.st-v7-learning .tp-learning-attention-table th:first-child,.st-v7-learning .tp-learning-attention-table td:first-child{width:104px;min-width:104px;max-width:104px}
+.st-v7-learning .tp-learning-attention-table th:nth-child(2),.st-v7-learning .tp-learning-attention-table td:nth-child(2){width:360px;min-width:360px}
+.st-v7-learning .tp-learning-attention-table th:nth-child(3),.st-v7-learning .tp-learning-attention-table td:nth-child(3){width:82px;min-width:82px}
+@media(max-width:1024px){.st-v7-learning .tp-learning-intelligence-grid{grid-template-columns:minmax(0,1fr)!important}.st-v7-learning .tp-learning-subject-list{grid-template-columns:minmax(0,1fr)!important}.st-v7-learning .tp-learning-attention-table{min-width:560px}}
+@media(max-width:600px){.st-v7-learning .tp-learning-subject-card>div:first-child,.st-v7-learning .tp-learning-consistency-card>div:first-child{flex-wrap:wrap}.st-v7-learning .tp-learning-subject-card>div:first-child>div,.st-v7-learning .tp-learning-consistency-card>div:first-child>div{min-width:0;flex:1 1 180px}.st-v7-learning .tp-learning-subject-list{grid-template-columns:minmax(0,1fr)!important}.st-v7-learning .tp-learning-attention-scroll{border-radius:10px}.st-v7-learning .tp-learning-attention-table{min-width:540px}.st-v7-learning .tp-learning-attention-table th:first-child,.st-v7-learning .tp-learning-attention-table td:first-child{width:92px;min-width:92px;max-width:92px}.st-v7-learning .tp-learning-attention-table th:nth-child(2),.st-v7-learning .tp-learning-attention-table td:nth-child(2){width:350px;min-width:350px}.st-v7-learning .tp-learning-attention-table th:nth-child(3),.st-v7-learning .tp-learning-attention-table td:nth-child(3){width:78px;min-width:78px}}
+/* Scoped progress-card presentation; avoids loading unrelated Student My Learning page styles. */
+.st-v7-progress .sml-card{min-width:0;padding:17px 18px 14px;border:1px solid #E5E9EF;border-radius:19px;background:#fff;box-shadow:0 5px 18px rgba(15,23,42,.035)}
+.st-v7-progress .sml-card header h2{margin:0;color:#1C3E63;font-size:15px;font-weight:850;letter-spacing:-.2px}
+.st-v7-progress .sml-card header p{margin:6px 0 0;color:#748197;font-size:10.5px;line-height:1.5}
+@media(max-width:600px){.st-v7-progress .sml-card{padding:14px 12px 12px;border-radius:15px}.st-v7-progress .sml-card header h2{font-size:14px;line-height:1.3}.st-v7-progress .sml-card header p{font-size:10px;line-height:1.55}}
+
+
+/* V8: scoped extraction of the original StudentChapterBreakdown presentation rules.
+   Every selector is rooted at .st-v7-progress to avoid changing other portal pages. */
+.st-v7-progress .student-chapter-breakdown{margin-top:22px;padding:20px;border:1px solid #dbe5f1;border-radius:20px;background:linear-gradient(145deg,#fff 0%,#f8fbff 100%);box-shadow:0 12px 30px rgba(15,23,42,.06);min-width:0;color:#172554;box-sizing:border-box}
+.st-v7-progress .scb-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.st-v7-progress .scb-kicker{margin:0 0 5px;color:#0f766e;font-size:10px;font-weight:900;letter-spacing:.13em}
+.st-v7-progress .scb-heading h3{margin:0;color:#102a56;font-size:20px;font-weight:900;letter-spacing:-.02em}
+.st-v7-progress .scb-description{margin:5px 0 0;color:#64748b;font-size:12px;font-weight:550}
+.st-v7-progress .scb-count{flex:0 1 auto;max-width:100%;padding:7px 10px;border-radius:999px;background:#e0f2fe;color:#075985;font-size:9px;font-weight:900;letter-spacing:.06em;overflow-wrap:anywhere}
+.st-v7-progress .scb-table-wrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #dbe5f1;border-radius:14px;background:#fff}
+.st-v7-progress .scb-table{width:100%;min-width:1120px;border-collapse:separate;border-spacing:0;font-size:12px}
+.st-v7-progress .scb-table thead th{padding:12px 10px;background:linear-gradient(110deg,#173b70,#2563a6);color:#fff;text-align:center;font-size:10px;font-weight:900;letter-spacing:.035em;line-height:1.35;white-space:nowrap}
+.st-v7-progress .scb-table thead th:first-child{text-align:left;min-width:190px;border-radius:12px 0 0 0}
+.st-v7-progress .scb-table thead th:last-child{border-radius:0 12px 0 0}
+.st-v7-progress .scb-table tbody th,.st-v7-progress .scb-table tbody td{padding:13px 10px;border-bottom:1px solid #edf2f7;text-align:center;color:#334155;font-weight:750;white-space:nowrap}
+.st-v7-progress .scb-table tbody th{text-align:left;color:#173b70;font-weight:900;white-space:normal;min-width:190px}
+.st-v7-progress .scb-table tbody tr:last-child th,.st-v7-progress .scb-table tbody tr:last-child td{border-bottom:0}
+.st-v7-progress .scb-table tbody tr:nth-child(even){background:#f8fbff}
+.st-v7-progress .scb-understanding{display:inline-flex;align-items:center;gap:7px}
+.st-v7-progress .scb-meter{display:inline-block;width:46px;height:6px;overflow:hidden;border-radius:20px;background:#e2e8f0}
+.st-v7-progress .scb-meter i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#0d9488,#22c55e)}
+.st-v7-progress .scb-resolved{color:#15803d!important}.st-v7-progress .scb-pending{color:#dc2626!important}
+.st-v7-progress .scb-state,.st-v7-progress .scb-empty,.st-v7-progress .scb-error{padding:14px;border-radius:12px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:750}
+.st-v7-progress .scb-error{background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
+.st-v7-progress .st-v8-chart{margin-top:14px;min-width:0}
+.st-v7-progress .st-v8-chart-plot{display:grid;gap:12px;padding:8px 4px 10px;border-left:1px solid #64748b}
+.st-v7-progress .st-v8-chart-row{display:grid;grid-template-columns:minmax(105px,38%) minmax(50px,1fr) 18px;align-items:center;gap:8px;min-width:0}
+.st-v7-progress .st-v8-chart-label{font-size:10px;line-height:1.25;text-align:right;color:#52525b;overflow-wrap:anywhere}
+.st-v7-progress .st-v8-chart-track{height:12px;border-left:1px solid #64748b;background:repeating-linear-gradient(to right,transparent 0,transparent calc(50% - 1px),#d1d5db calc(50% - 1px),#d1d5db 50%);min-width:0}
+.st-v7-progress .st-v8-chart-track i{display:block;height:100%;min-width:0;background:#f59e0b}
+.st-v7-progress .st-v8-chart-track i.is-attention{background:#dc5656}.st-v7-progress .st-v8-chart-track i.is-clear{background:#16a34a}.st-v7-progress .st-v8-chart-track i.is-partial{background:#f59e0b}
+.st-v7-progress .st-v8-chart-row b,.st-v7-progress .st-v8-subtopic-row b{font-size:10px;color:#475569}
+.st-v7-progress .st-v8-chart-axis{display:flex;justify-content:space-between;margin:0 22px 0 calc(38% + 12px);padding-top:5px;border-top:1px solid #64748b;color:#64748b;font-size:9px}
+.st-v7-progress .st-v8-chart-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:14px;color:#64748b;font-size:10px}
+.st-v7-progress .st-v8-chart-legend span{display:inline-flex;align-items:center;gap:5px}.st-v7-progress .st-v8-chart-legend i{width:11px;height:11px;display:inline-block;background:#16a34a}.st-v7-progress .st-v8-chart-legend i.is-attention{background:#dc5656}.st-v7-progress .st-v8-chart-legend i.is-partial{background:#f59e0b}
+.st-v7-progress .st-v8-subtopic-chart{display:grid;gap:10px;margin-top:14px}.st-v7-progress .st-v8-subtopic-row{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr) 16px;align-items:center;gap:8px}.st-v7-progress .st-v8-subtopic-row>span:first-child{font-size:10px;line-height:1.35;color:#52525b;overflow-wrap:anywhere}.st-v7-progress .st-v8-subtopic-row i{height:11px;border-radius:99px;background:#2563eb}
+@media(min-width:768px) and (max-width:1024px){.st-v7-progress .student-chapter-breakdown{padding:17px;border-radius:18px}.st-v7-progress .scb-heading h3{font-size:18px}.st-v7-progress .scb-table{min-width:1080px}.st-v7-progress .scb-table thead th{padding:11px 8px}.st-v7-progress .scb-table tbody th,.st-v7-progress .scb-table tbody td{padding:12px 8px}}
+@media(max-width:767px){.st-v7-progress .student-chapter-breakdown{margin-top:16px;padding:14px;border-radius:17px}.st-v7-progress .scb-heading{gap:8px;flex-wrap:wrap}.st-v7-progress .scb-heading>div{min-width:0;flex:1 1 180px}.st-v7-progress .scb-heading h3{font-size:17px;overflow-wrap:anywhere}.st-v7-progress .scb-description{font-size:11px;line-height:1.45}.st-v7-progress .scb-count{padding:6px 8px;font-size:8px}.st-v7-progress .scb-table-wrap{overflow-x:auto;overflow-y:hidden}.st-v7-progress .scb-table{width:max-content;min-width:1120px}.st-v7-progress .scb-state,.st-v7-progress .scb-empty,.st-v7-progress .scb-error{font-size:11px;padding:11px}.st-v7-progress .st-v8-chart-row{grid-template-columns:minmax(92px,40%) minmax(40px,1fr) 16px;gap:6px}.st-v7-progress .st-v8-chart-label,.st-v7-progress .st-v8-subtopic-row span{font-size:9px}.st-v7-progress .st-v8-chart-axis{margin-left:calc(40% + 10px)}.st-v7-progress .st-v8-chart-legend{justify-content:flex-start;font-size:9px;gap:8px}}
+@media(prefers-reduced-motion:reduce){.st-v7-progress *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* V10 correction: a dedicated track separates the measured fill from the chart background. */
+.st-v7-progress .st-v8-subtopic-track{display:block;width:100%;height:12px;min-width:0;overflow:hidden;border-left:1px solid #64748b;background:repeating-linear-gradient(to right,transparent 0,transparent calc(50% - 1px),#d1d5db calc(50% - 1px),#d1d5db 50%)}
+.st-v7-progress .st-v8-subtopic-track i{display:block;height:100%;max-width:100%;border-radius:0 99px 99px 0;background:#2563eb}
+.st-v7-progress .st-v8-subtopic-row b{text-align:left;font-variant-numeric:tabular-nums}
+.st-v7-progress .st-v8-subtopic-row .st-v8-subtopic-track i{height:100%}
+
+.st-v7-progress .st-v8-subtopic-axis{display:flex;justify-content:space-between;margin:2px 24px 0 calc(38% + 8px);padding-top:5px;border-top:1px solid #64748b;color:#64748b;font-size:9px}
+@media(max-width:767px){.st-v7-progress .st-v8-subtopic-row{grid-template-columns:minmax(0,40%) minmax(0,1fr) 16px;gap:6px}.st-v7-progress .st-v8-subtopic-axis{margin-left:calc(40% + 6px)}}
+
+
+/* V11: explicit section-level heading; keep the chapter title as its nested heading. */
+.st-v7-progress .st-v10-progress-heading{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:5px;margin:0 0 14px;padding:0 2px}
+.st-v7-progress .st-v10-progress-heading p{margin:0;color:#0f766e;font-size:9px;font-weight:900;letter-spacing:.14em;line-height:1.4}
+.st-v7-progress .st-v10-progress-heading h2{margin:0;color:#102a56;font-size:clamp(19px,2.2vw,25px);font-weight:900;line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere}
+.st-v7-progress .st-v10-progress-heading span{max-width:72ch;color:#64748b;font-size:11px;font-weight:550;line-height:1.5}
+@media(max-width:600px){.st-v7-progress .st-v10-progress-heading{margin-bottom:11px}.st-v7-progress .st-v10-progress-heading h2{font-size:19px}.st-v7-progress .st-v10-progress-heading span{font-size:10px}}
