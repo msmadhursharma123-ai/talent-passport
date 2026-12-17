@@ -29,6 +29,8 @@ export default function SchoolTrackingOverviewTable() {
   const [error, setError] = useState("");
   const [period, setPeriod] = useState<Period>(30);
   const [classes, setClasses] = useState<string[]>([]);
+  const [classMenuOpen, setClassMenuOpen] = useState(false);
+  const classMenuRef = useRef<HTMLDivElement | null>(null);
   const [subject, setSubject] = useState("ALL");
   const [teacher, setTeacher] = useState("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("doubtClosureRate");
@@ -105,6 +107,20 @@ export default function SchoolTrackingOverviewTable() {
     return () => { active = false; };
   }, [liveRefreshTick, loading, loadedPeriodDates]);
 
+  useEffect(() => {
+    if (!classMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (classMenuRef.current && !classMenuRef.current.contains(event.target as Node)) setClassMenuOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setClassMenuOpen(false); };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [classMenuOpen]);
+
   const classOptions = useMemo(() => Array.from(new Map((snapshot?.classrooms ?? []).map(row => [classKey(row), classLabel(row)])).entries()).map(([value,label]) => ({value,label})).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true})), [snapshot]);
   const subjects = useMemo(() => Array.from(new Set((snapshot?.classrooms ?? []).map(row=>row.subjectName).filter(Boolean))).sort(), [snapshot]);
   const teachers = useMemo(() => Array.from(new Map((snapshot?.classrooms ?? []).map(row=>[row.teacherUuid,row.teacherName])).entries()).map(([uuid,name])=>({uuid,name})).sort((a,b)=>a.name.localeCompare(b.name)), [snapshot]);
@@ -145,7 +161,20 @@ export default function SchoolTrackingOverviewTable() {
       <label>Timeline<select value={period} onChange={e=>setPeriod(e.target.value === "custom" ? "custom" : Number(e.target.value) as Period)}><option value={30}>Last 30 days</option><option value={60}>Last 60 days</option><option value={90}>Last 90 days</option><option value="custom">Custom</option></select></label>{period === "custom" && <><label>From<input type="date" required value={customStart} max={customEnd || todayIso()} onChange={e=>setCustomStart(e.target.value)}/></label><label>To<input type="date" required value={customEnd} min={customStart || undefined} max={todayIso()} onChange={e=>setCustomEnd(e.target.value)}/></label></>}
       <label>Subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option value="ALL">All subjects</option>{subjects.map(item=><option key={item} value={item}>{item}</option>)}</select></label>
       <label>Teacher<select value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="ALL">All teachers</option>{teachers.map(item=><option key={item.uuid} value={item.uuid}>{item.name}</option>)}</select></label>
-      <div className="st-overview-class-filter"><span>Class / section</span><div>{classOptions.map(item=><label key={item.value}><input type="checkbox" checked={classes.includes(item.value)} onChange={()=>toggleClass(item.value)}/>{item.label}</label>)}</div></div>
+      <div className="st-overview-class-filter" ref={classMenuRef}>
+        <span className="st-overview-class-label">Class / section</span>
+        <button type="button" className="st-overview-class-trigger" aria-haspopup="listbox" aria-expanded={classMenuOpen} onClick={()=>setClassMenuOpen(open=>!open)}>
+          <span>{classes.length === 0 ? "All Classes" : classes.length === 1 ? (classOptions.find(item=>item.value===classes[0])?.label ?? "1 Class") : `${classes.length} Classes Selected`}</span>
+          <span aria-hidden="true">{classMenuOpen ? "▲" : "▼"}</span>
+        </button>
+        {classMenuOpen && <div className="st-overview-class-menu" role="group" aria-label="Filter by class or section">
+          <div className="st-overview-class-menu-actions">
+            <button type="button" onClick={()=>setClasses(classOptions.map(item=>item.value))}>Select all</button>
+            <button type="button" onClick={()=>setClasses([])}>Clear</button>
+          </div>
+          {classOptions.map(item=><label className="st-overview-class-option" key={item.value}><input type="checkbox" checked={classes.includes(item.value)} onChange={()=>toggleClass(item.value)}/><span>{item.label}</span></label>)}
+        </div>}
+      </div>
       <button type="button" className="st-overview-clear" onClick={()=>{setClasses([]);setSubject("ALL");setTeacher("ALL");}}>Clear filters</button>
     </div>
     <div className="st-overview-status" role="status">{loading ? "Loading school evidence…" : error || `${rows.length} classroom / subject rows match the selected filters.`}</div>
@@ -158,10 +187,10 @@ export default function SchoolTrackingOverviewTable() {
       <th><button onClick={()=>toggleSort("doubtClosureRate")}>Doubt Closure % {sortMark("doubtClosureRate")}</button></th><th>Class Health %</th>
     </tr></thead><tbody>{!loading && !showClassAverages && rows.map(row=><tr key={row.assignmentUuid} tabIndex={0} role="button" aria-label={`View ${row.classroom} ${row.subjectName} details`} onClick={()=>openDetail(row)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openDetail(row);}}}>
       <td><b>{row.classroom}</b></td><td>{row.subjectName}</td><td>{row.teacherName}</td><td>{row.subtopicsTaught}</td><td>{row.topicsTaught}</td><td>{row.totalStudents}</td>
-      <td>{row.responseRate}%</td><td className="st-cell-good">{row.understandingRate}%</td><td>{row.didntUnderstandRate}%</td><td>{row.partialUnderstandingRate}%</td>
-      <td>{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsAsked}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsResolved}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : Math.max(0,row.doubtsAsked-row.doubtsResolved)}</td>
-      <td>{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</td><td className="st-cell-good">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtClosureRate}%`}</td><td className="st-cell-good">{row.classHealthPercentage}%</td>
-    </tr>)}{!loading && showClassAverages && groupedRows.map(group=><React.Fragment key={group.key}>{group.rows.map(row=><tr key={row.assignmentUuid} tabIndex={0} role="button" aria-label={`View ${row.classroom} ${row.subjectName} details`} onClick={()=>openDetail(row)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openDetail(row);}}}><td><b>{row.classroom}</b></td><td>{row.subjectName}</td><td>{row.teacherName}</td><td>{row.subtopicsTaught}</td><td>{row.topicsTaught}</td><td>{row.totalStudents}</td><td>{row.responseRate}%</td><td className="st-cell-good">{row.understandingRate}%</td><td>{row.didntUnderstandRate}%</td><td>{row.partialUnderstandingRate}%</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsAsked}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsResolved}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : Math.max(0,row.doubtsAsked-row.doubtsResolved)}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</td><td className="st-cell-good">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtClosureRate}%`}</td><td className="st-cell-good">{row.classHealthPercentage}%</td></tr>)}<tr className="st-overview-average-row"><td><b>{group.label} Average</b></td><td>All subjects</td><td>—</td><td>{group.average.subtopics}</td><td>{group.average.topics}</td><td>{group.average.students}</td><td>{group.average.response}%</td><td>{group.average.understanding}%</td><td>{group.average.didnt}%</td><td>{group.average.partial}%</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : group.average.raised}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : group.average.resolved}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : group.average.active}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : `${group.average.doubt}%`}</td><td>{snapshot?.doubtsLoadFailed ? "Unavailable" : `${group.average.closure}%`}</td><td>{group.average.health}%</td></tr></React.Fragment>)}</tbody></table></div>}
+      <td><span className="st-metric st-response">{row.responseRate}%</span></td><td><span className="st-metric st-understanding">{row.understandingRate}%</span></td><td><span className="st-metric st-didnt-understand">{row.didntUnderstandRate}%</span></td><td><span className="st-metric st-partial">{row.partialUnderstandingRate}%</span></td>
+      <td><span className="st-metric st-doubts-raised">{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsAsked}</span></td><td><span className="st-metric st-doubts-resolved">{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsResolved}</span></td><td><span className="st-metric st-active-doubts">{snapshot?.doubtsLoadFailed ? "Unavailable" : Math.max(0,row.doubtsAsked-row.doubtsResolved)}</span></td>
+      <td><span className="st-metric st-doubt">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</span></td><td><span className="st-metric st-closure">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtClosureRate}%`}</span></td><td><span className="st-metric st-understanding">{row.classHealthPercentage}%</span></td>
+    </tr>)}{!loading && showClassAverages && groupedRows.map(group=><React.Fragment key={group.key}>{group.rows.map(row=><tr key={row.assignmentUuid} tabIndex={0} role="button" aria-label={`View ${row.classroom} ${row.subjectName} details`} onClick={()=>openDetail(row)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openDetail(row);}}}><td><b>{row.classroom}</b></td><td>{row.subjectName}</td><td>{row.teacherName}</td><td>{row.subtopicsTaught}</td><td>{row.topicsTaught}</td><td>{row.totalStudents}</td><td><span className="st-metric st-response">{row.responseRate}%</span></td><td><span className="st-metric st-understanding">{row.understandingRate}%</span></td><td><span className="st-metric st-didnt-understand">{row.didntUnderstandRate}%</span></td><td><span className="st-metric st-partial">{row.partialUnderstandingRate}%</span></td><td><span className="st-metric st-doubts-raised">{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsAsked}</span></td><td><span className="st-metric st-doubts-resolved">{snapshot?.doubtsLoadFailed ? "Unavailable" : row.doubtsResolved}</span></td><td><span className="st-metric st-active-doubts">{snapshot?.doubtsLoadFailed ? "Unavailable" : Math.max(0,row.doubtsAsked-row.doubtsResolved)}</span></td><td><span className="st-metric st-doubt">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtRate}%`}</span></td><td><span className="st-metric st-closure">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${row.doubtClosureRate}%`}</span></td><td><span className="st-metric st-understanding">{row.classHealthPercentage}%</span></td></tr>)}<tr className="st-overview-average-row"><td><b>{group.label} Average</b></td><td>All subjects</td><td>—</td><td>{group.average.subtopics}</td><td>{group.average.topics}</td><td>{group.average.students}</td><td><span className="st-metric st-response">{group.average.response}%</span></td><td><span className="st-metric st-understanding">{group.average.understanding}%</span></td><td><span className="st-metric st-didnt-understand">{group.average.didnt}%</span></td><td><span className="st-metric st-partial">{group.average.partial}%</span></td><td><span className="st-metric st-doubts-raised">{snapshot?.doubtsLoadFailed ? "Unavailable" : group.average.raised}</span></td><td><span className="st-metric st-doubts-resolved">{snapshot?.doubtsLoadFailed ? "Unavailable" : group.average.resolved}</span></td><td><span className="st-metric st-active-doubts">{snapshot?.doubtsLoadFailed ? "Unavailable" : group.average.active}</span></td><td><span className="st-metric st-doubt">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${group.average.doubt}%`}</span></td><td><span className="st-metric st-closure">{snapshot?.doubtsLoadFailed ? "Unavailable" : `${group.average.closure}%`}</span></td><td><span className="st-metric st-understanding">{group.average.health}%</span></td></tr></React.Fragment>)}</tbody></table></div>}
     {!loading && !error && rows.length===0 && <div className="st-overview-empty">No classroom reporting data matches these filters.</div>}
     {snapshot?.doubtsLoadFailed && <p className="st-overview-warning">Pending-doubt data could not be retrieved. Doubt counts, Doubt % and Doubt Closure % are unavailable, not zero.</p>}
     {(detail || detailLoading || detailError) && <SchoolOverviewTableRowDetailPopup detail={detail} loading={detailLoading} error={detailError} onClose={()=>{setDetail(null);setDetailError("");}}/>}
