@@ -5,6 +5,9 @@ import type { JourneyCheckpoint } from "./types/studentTracking.types";
 import Loop1InteractiveDemo from "./components/Loop1InteractiveDemo";
 import StudentTrackingLearningIntelligenceView from "./components/StudentTrackingLearningIntelligenceView";
 import StudentTrackingProgressTrackerView from "./components/StudentTrackingProgressTrackerView";
+import StudentTrackingTeacherTrackingShowcase from "./components/StudentTrackingTeacherTrackingShowcase";
+import SchoolTrackingOverviewTable from "./components/SchoolTrackingOverviewTable";
+import "./styles/studentTrackingTeacherTrackingV14.css";
 import "./styles/studentTrackingShowcaseV11.css";
 import "./styles/studentTracking.css";
 
@@ -260,6 +263,8 @@ export default function StudentTrackingTab({ onLogout, schoolName }: StudentTrac
       <div id="st-section-loop1"><Loop1InteractiveDemo/></div>
       <div id="st-section-learning"><StudentTrackingLearningIntelligenceView/></div>
       <div id="st-section-progress"><StudentTrackingProgressTrackerView/></div>
+      <StudentTrackingTeacherTrackingShowcase/>
+      <SchoolTrackingOverviewTable/>
       <section className="st-closing-note"><span>THE TALENT PASSPORT PROMISE</span><h3>We capture the student's understanding of the taught content — not just whether the homework was completed.</h3><p>A clearer daily signal gives teachers an opportunity to respond while the lesson is still fresh.</p></section>
       <div id="st-section-screenshots"><ScreenshotGallery/></div>
       <div id="st-section-live"><LiveDemoPanel onLogout={onLogout}/></div>
