@@ -1,5 +1,5 @@
 import "./schoolIntelligence.css";
-import { useEffect,useMemo,useState } from "react";
+import { useEffect,useMemo,useRef,useState } from "react";
 import jsPDF from "jspdf";
 import { loadSchoolIntelligence } from "../viewmodels/SchoolIntelligenceViewModel";
 import type { SchoolTeacherLiveLecture, SchoolTeacherLiveStatus } from "../types/SchoolIntelligenceModels";
@@ -90,7 +90,7 @@ function buildHistoryRows(data:TeacherTeachingHistoryData|null,startDate:string,
  return rows.sort((a,b)=>a.date!==b.date?b.date.localeCompare(a.date):a.teacherName.localeCompare(b.teacherName)||`${a.className}-${a.sectionName}-${a.subjectName}`.localeCompare(`${b.className}-${b.sectionName}-${b.subjectName}`));
 }
 
-export default function TeacherIntelligencePage(){
+export default function TeacherIntelligencePage({ active = true }: { active?: boolean }){
  const [teachers,setTeachers]=useState<TeacherIntelligenceLiveStatus[]>([]),[selectedId,setSelectedId]=useState(""),[loading,setLoading]=useState(true);
  const [historyTeacherUuid,setHistoryTeacherUuid]=useState("");
  const [historyStartDate,setHistoryStartDate]=useState(defaultHistoryStartDate);
@@ -99,13 +99,20 @@ export default function TeacherIntelligencePage(){
  const [historyLoading,setHistoryLoading]=useState(false);
  const [historyError,setHistoryError]=useState<string|null>(null);
  const [historyPdfLoading,setHistoryPdfLoading]=useState(false);
+ const hasLoadedOnce=useRef(false);
+ const loadRequestSequence=useRef(0);
  async function load(forceRefresh=false){
+  const requestId=++loadRequestSequence.current;
   setLoading(true);
   try{
     const [snapshotResult, absenceResult] = await Promise.allSettled([
       loadSchoolIntelligence(undefined,undefined,undefined,{forceRefresh}),
       getSchoolTeacherAbsencesToday(),
     ]);
+
+    // A superseded request must be discarded before interpreting its result.
+    // In particular, a stale rejection must not escape as an unhandled rejection.
+    if(requestId!==loadRequestSequence.current)return;
 
     if(snapshotResult.status==="rejected"){
       throw snapshotResult.reason;
@@ -150,6 +157,10 @@ export default function TeacherIntelligencePage(){
         console.error("SCHOOL TEACHER INTELLIGENCE CROSS QUESTION LOAD FAILED", crossQuestionResult.reason);
       }
     }
+
+    // A newer refresh or page deactivation invalidates this response. Never let
+    // an older snapshot overwrite a newer teacher roster or clear its loading state.
+    if(requestId!==loadRequestSequence.current)return;
 
     const next=teacherStatuses.map(teacher=>{
       const absence=absenceByTeacher.get(teacher.teacherUuid);
@@ -198,18 +209,19 @@ export default function TeacherIntelligencePage(){
     });
 
     setTeachers(next);
+    hasLoadedOnce.current=true;
     setSelectedId(old=>next.some(t=>t.teacherUuid===old)
       ?old
       :(next.find(t=>t.isPresentToday)?.teacherUuid??next[0]?.teacherUuid??""));
   }finally{
-    setLoading(false);
+    if(requestId===loadRequestSequence.current)setLoading(false);
   }
 }
- useEffect(()=>{void load(false);const id=window.setInterval(()=>void load(true),60000);return()=>window.clearInterval(id)},[]);
+ useEffect(()=>{if(!active)return;if(!hasLoadedOnce.current)void load(false);else void load(true);const id=window.setInterval(()=>void load(true),60000);return()=>{loadRequestSequence.current+=1;window.clearInterval(id)}},[active]);
  const selected=useMemo(()=>teachers.find(t=>t.teacherUuid===selectedId)??teachers[0],[teachers,selectedId]);
- const active=teachers.filter(t=>t.isPresentToday).length;
+ const activeCount=teachers.filter(t=>t.isPresentToday).length;
  const absent=teachers.filter(t=>!t.isPresentToday&&t.isAbsentToday).length;
- const awaiting=teachers.length-active-absent;
+ const awaiting=teachers.length-activeCount-absent;
  const historyRows=useMemo(()=>buildHistoryRows(historyData,historyStartDate,historyEndDate,historyTeacherUuid),[historyData,historyStartDate,historyEndDate,historyTeacherUuid]);
  const historyTeacherOptions=useMemo(()=>{const map=new Map<string,string>();for(const teacher of historyData?.teachers??[])map.set(teacher.teacherUuid,teacher.teacherName);if(map.size)return Array.from(map.entries()).sort((a,b)=>a[1].localeCompare(b[1]));return teachers.map(teacher=>[teacher.teacherUuid,teacher.teacherName] as const).sort((a,b)=>a[1].localeCompare(b[1]))},[historyData,teachers]);
  async function fetchHistory(){setHistoryError(null);if(!historyStartDate||!historyEndDate){setHistoryError("Please select both a start date and an end date.");return}if(historyStartDate>historyEndDate){setHistoryError("Start date cannot be after end date.");return}if(historyEndDate>todayDate()){setHistoryError("End date cannot be in the future.");return}setHistoryLoading(true);try{const data=await getTeacherTeachingHistory(historyStartDate,historyEndDate,historyTeacherUuid||undefined);setHistoryData(data)}catch(error){console.error("TEACHER TEACHING HISTORY LOAD FAILED",error);setHistoryData(null);setHistoryError(error instanceof Error?error.message:"Unable to fetch teacher log history.")}finally{setHistoryLoading(false)}}
@@ -217,7 +229,7 @@ export default function TeacherIntelligencePage(){
  return <main className="school-page ti-page"><style>{css}</style><div className="school-stack">
   <section className="school-hero"><p className="school-eyebrow">Live Teaching Intelligence</p><h1 className="school-title">Teacher Intelligence</h1><p className="school-copy">Today's teacher activity and classroom coverage, built directly from published Daily Logs in the authenticated school.</p></section>
   <section className="ti-audit">
-   <div className="ti-head"><div><span>TEACHER ATTENDANCE & DAILY LOG ACTIVITY</span><h2>Principal's School Live Teaching Audit</h2><p>A Daily Log published today is verified evidence of today's teaching activity.</p></div><div className="ti-totals"><b>● {active} ACTIVE TODAY</b><b className="off">● {absent} ABSENT TODAY</b><b className="wait">● {awaiting} AWAITING LOG</b></div></div>
+   <div className="ti-head"><div><span>TEACHER ATTENDANCE & DAILY LOG ACTIVITY</span><h2>Principal's School Live Teaching Audit</h2><p>A Daily Log published today is verified evidence of today's teaching activity.</p></div><div className="ti-totals"><b>● {activeCount} ACTIVE TODAY</b><b className="off">● {absent} ABSENT TODAY</b><b className="wait">● {awaiting} AWAITING LOG</b></div></div>
    {loading&&!teachers.length?<><SchoolAnalyticsLoadingPopup active={loading} page="teacher" /><div className="ti-empty-dark">Loading teacher activity…</div></>:<>
     <div className="ti-cue">← Scroll left or right to view every teacher →</div>
     <div className="ti-scroll"><div className="ti-track">{teachers.map((t,i)=><button type="button" key={t.teacherUuid} onClick={()=>setSelectedId(t.teacherUuid)} className={`ti-card ${selected?.teacherUuid===t.teacherUuid?"selected":""}`}>

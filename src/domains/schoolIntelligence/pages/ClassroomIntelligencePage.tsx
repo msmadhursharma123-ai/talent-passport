@@ -19,7 +19,7 @@ function dateLabel(v:string){
   return Number.isNaN(d.getTime())?v:d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
 }
 
-export default function ClassroomIntelligencePage(){
+export default function ClassroomIntelligencePage({ active = true }: { active?: boolean }){
   const [data,setData]=useState<SchoolIntelligenceSnapshot|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -30,12 +30,30 @@ export default function ClassroomIntelligencePage(){
   const [preparedReport,setPreparedReport]=useState<PreparedStudentHealthAnalysisPdf|null>(null);
   const [reportSaveBusy,setReportSaveBusy]=useState(false);
   const menuRef=useRef<HTMLDivElement|null>(null);
+  const hasLoadedOnce=useRef(false);
+  const requestSequence=useRef(0);
 
-  useEffect(()=>{let dead=false;(async()=>{
-    try{setLoading(true);setError("");const x=await loadSchoolIntelligence();if(!dead)setData(x);}
-    catch(e:any){if(!dead)setError(e?.message??"Unable to load classroom intelligence.");}
-    finally{if(!dead)setLoading(false);}
-  })();return()=>{dead=true};},[]);
+  useEffect(()=>{
+    if(!active)return;
+    const requestId=++requestSequence.current;
+    const firstLoad=!hasLoadedOnce.current;
+    if(firstLoad){setLoading(true);setError("");}
+    (async()=>{
+      try{
+        const x=await loadSchoolIntelligence(undefined,undefined,undefined,{forceRefresh:!firstLoad});
+        if(requestId!==requestSequence.current)return;
+        setData(x);
+        hasLoadedOnce.current=true;
+        setError("");
+      }catch(e:any){
+        if(requestId===requestSequence.current&&!hasLoadedOnce.current)setError(e?.message??"Unable to load classroom intelligence.");
+        else if(requestId===requestSequence.current)console.warn("CLASSROOM INTELLIGENCE BACKGROUND REFRESH FAILED; RETAINING LAST VALID DATA",e);
+      }finally{
+        if(requestId===requestSequence.current)setLoading(false);
+      }
+    })();
+    return()=>{requestSequence.current+=1;};
+  },[active]);
 
   useEffect(()=>{
     const close=(e:MouseEvent)=>{if(menuRef.current&&!menuRef.current.contains(e.target as Node))setOpen(false)};

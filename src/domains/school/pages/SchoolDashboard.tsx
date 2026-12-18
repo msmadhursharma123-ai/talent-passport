@@ -42,12 +42,19 @@ export default function SchoolDashboard({ onLogout }: Props) {
 
 function SchoolDashboardContent({ onLogout }: Props) {
   const [tab,setTab]=useState<Tab>("overview");
+  // Keep the four intelligence pages mounted after their first visit. This
+  // preserves their loaded state when the administrator switches tabs.
+  const [visitedIntelligenceTabs,setVisitedIntelligenceTabs]=useState<Set<Tab>>(() => new Set(["overview"]));
+  const selectTab = (next: Tab) => {
+    setVisitedIntelligenceTabs(current => current.has(next) ? current : new Set([...current, next]));
+    setTab(next);
+  };
   const { academicYear, years, selectAcademicYear } = useAcademicYearContext();
 
   return <div className="school-shell">
     <header className="school-nav">
       <div className="school-brand"><div className="school-brand-mark">◇</div><div><b>Talent Passport</b><span>School Intelligence</span></div></div>
-      <nav className="school-nav-tabs">{tabs.map(item=><button key={item.key} className={tab===item.key?"active":""} onClick={()=>setTab(item.key)}><span className="school-nav-long">{item.label}</span><span className="school-nav-short">{item.short}</span></button>)}</nav>
+      <nav className="school-nav-tabs">{tabs.map(item=><button key={item.key} className={tab===item.key?"active":""} onClick={()=>selectTab(item.key)}><span className="school-nav-long">{item.label}</span><span className="school-nav-short">{item.short}</span></button>)}</nav>
       <button className="school-logout" onClick={onLogout}>Logout</button>
     </header>
 
@@ -55,10 +62,10 @@ function SchoolDashboardContent({ onLogout }: Props) {
       {years.length > 1 && academicYear ? <div className="school-academic-year-control" style={{display:"flex",alignItems:"center",justifyContent:"flex-end",padding:"7px 18px",minHeight:30,boxSizing:"border-box"}}>
         <AcademicYearSelector years={years} value={academicYear.id} onChange={(id)=>void selectAcademicYear(id)} />
       </div> : null}
-      {tab==="overview"&&<SchoolOverviewPage onLogout={onLogout}/>}
-      {tab==="teachers"&&<TeacherIntelligencePage/>}
-      {tab==="classrooms"&&<ClassroomIntelligencePage/>}
-      {tab==="academic"&&<SchoolAcademicIntelligencePage/>}
+      {visitedIntelligenceTabs.has("overview")&&<div hidden={tab!=="overview"}><SchoolOverviewPage onLogout={onLogout} active={tab==="overview"}/></div>}
+      {visitedIntelligenceTabs.has("teachers")&&<div hidden={tab!=="teachers"}><TeacherIntelligencePage active={tab==="teachers"}/></div>}
+      {visitedIntelligenceTabs.has("classrooms")&&<div hidden={tab!=="classrooms"}><ClassroomIntelligencePage active={tab==="classrooms"}/></div>}
+      {visitedIntelligenceTabs.has("academic")&&<div hidden={tab!=="academic"}><SchoolAcademicIntelligencePage active={tab==="academic"}/></div>}
       {tab==="ptm"&&<SchoolParentsTeacherMeetingPage/>}
       {tab==="lesson-plans"&&<SchoolLessonPlannerAuditPage/>}
       {tab==="unit-tests"&&<SchoolUnitTestPlannerAuditPage/>}

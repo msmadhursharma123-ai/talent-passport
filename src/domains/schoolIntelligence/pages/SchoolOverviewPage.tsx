@@ -61,7 +61,7 @@ function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void }) {
+export default function SchoolOverviewPage({ onLogout, active = true }: { onLogout: () => void; active?: boolean }) {
   const [showPostManager, setShowPostManager] = useState(false);
   const [showTeacherAccessManager, setShowTeacherAccessManager] = useState(false);
   const [showStudentAccessManager, setShowStudentAccessManager] = useState(false);
@@ -96,6 +96,7 @@ export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void 
   const tableDetailRequestRef = useRef(0);
   const tableDetailAssignmentUuidRef = useRef<string | null>(null);
   const refreshRequestRef = useRef(0);
+  const wasPageActiveRef = useRef(active);
   const [liveRefreshTick, setLiveRefreshTick] = useState(0);
 
   const [classMenuOpen, setClassMenuOpen] = useState(false);
@@ -200,15 +201,22 @@ export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void 
   // snapshot/raw-evidence contract. Realtime is the fast path; bounded polling
   // is the fallback for disabled publications, dropped events and reconnects.
   useEffect(() => {
+    if (!active) {
+      wasPageActiveRef.current = false;
+      return;
+    }
+    const returningToPage = !wasPageActiveRef.current;
+    wasPageActiveRef.current = true;
     const schoolUuid = data?.schoolUuid;
     if (!schoolUuid) return;
+    if (returningToPage) setLiveRefreshTick(value => value + 1);
     const supabase = getSupabaseClient() as any;
-    let active = true;
+    let subscriptionActive = true;
     let debounce: number | undefined;
     const requestRefresh = () => {
       if (debounce !== undefined) window.clearTimeout(debounce);
       debounce = window.setTimeout(() => {
-        if (active) setLiveRefreshTick(value => value + 1);
+        if (subscriptionActive) setLiveRefreshTick(value => value + 1);
       }, 1200);
     };
     const channel = supabase?.channel?.(`school-overview-live-${schoolUuid}`);
@@ -224,12 +232,12 @@ export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void 
     }
     const poll = window.setInterval(requestRefresh, 30000);
     return () => {
-      active = false;
+      subscriptionActive = false;
       if (debounce !== undefined) window.clearTimeout(debounce);
       window.clearInterval(poll);
       if (channel && supabase?.removeChannel) void supabase.removeChannel(channel);
     };
-  }, [data?.schoolUuid]);
+  }, [active, data?.schoolUuid]);
 
   // A refresh always reloads the table snapshot and its matching raw evidence
   // together. A monotonically increasing request token prevents an older
@@ -237,7 +245,7 @@ export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void 
   useEffect(() => {
     // Do not start a live refresh while a new date-range snapshot is loading.
     // A Realtime event during that transition must not fetch/publish the prior period.
-    if (loading || liveRefreshTick === 0 || !selectedPeriod) return;
+    if (!active || loading || liveRefreshTick === 0 || !selectedPeriod) return;
     let cancelled = false;
     const requestId = ++refreshRequestRef.current;
     const reload = async () => {
@@ -275,7 +283,7 @@ export default function SchoolOverviewPage({ onLogout }: { onLogout: () => void 
     };
     void reload();
     return () => { cancelled = true; };
-  }, [liveRefreshTick, selectedPeriod, range, loading]);
+  }, [active, liveRefreshTick, selectedPeriod, range, loading]);
 
   const classOptions = useMemo(() => {
     if (!data) return [];

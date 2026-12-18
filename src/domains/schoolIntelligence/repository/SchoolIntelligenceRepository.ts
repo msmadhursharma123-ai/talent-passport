@@ -126,7 +126,32 @@ export async function getSchoolIntelligenceRawData(
   if (startDate) logsQuery = logsQuery.gte("log_date", startDate);
   if (endDate) logsQuery = logsQuery.lte("log_date", endDate);
 
-  const logResult = await logsQuery;
+  // Pending doubts are optional Loop-2 enrichment. Construct the query before
+  // starting it alongside the independent Daily Log read; preserve the exact
+  // assignment-UUID boundary and date predicates from the prior implementation.
+  let doubtsQuery = supabase
+    .from("pending_teacher_doubts")
+    .select("id,student_uuid,student_name,teacher_assignment_uuid,daily_log_uuid,status,student_response,school_name,class_name,section_name,subject_name,previous_topic_name,previous_difficult_concept,log_date,doubt_resolved,revision_checked_at,created_at")
+    .in("teacher_assignment_uuid", assignmentIds.map(String));
+
+  if (startDate) doubtsQuery = doubtsQuery.gte("log_date", startDate);
+  if (endDate) doubtsQuery = doubtsQuery.lte("log_date", endDate);
+
+  // Daily logs and Loop-2 doubts are independent reads once the school's
+  // active assignment IDs are known. Run them concurrently to remove one full
+  // database round-trip from the School Overview / Teacher / Classroom load.
+  const [logResult, doubtLoad] = await Promise.all([
+    logsQuery,
+    (async () => {
+      try {
+        const result = await doubtsQuery;
+        if (result.error) return { rows: [] as any[], failed: true, error: result.error };
+        return { rows: result.data ?? [], failed: false, error: null };
+      } catch (error) {
+        return { rows: [] as any[], failed: true, error };
+      }
+    })(),
+  ]);
   if (logResult.error) throw logResult.error;
 
   const rawLogs = logResult.data ?? [];
@@ -176,47 +201,20 @@ export async function getSchoolIntelligenceRawData(
   // while retaining the correct teacher_assignment_uuid. Teacher Intelligence
   // already uses the assignment UUID boundary, so School Intelligence must
   // use the same boundary for parity.
-  let doubtsQuery = supabase
-    .from("pending_teacher_doubts")
-    .select("id,student_uuid,student_name,teacher_assignment_uuid,daily_log_uuid,status,student_response,school_name,class_name,section_name,subject_name,previous_topic_name,previous_difficult_concept,log_date,doubt_resolved,revision_checked_at,created_at")
-    .in("teacher_assignment_uuid", assignmentIds.map(String));
-
-  if (startDate) doubtsQuery = doubtsQuery.gte("log_date", startDate);
-  if (endDate) doubtsQuery = doubtsQuery.lte("log_date", endDate);
-
-  // Pending doubts enrich School Intelligence; they are not the source of truth
-  // for the teacher roster or published Daily Logs. Isolate both Supabase
-  // response errors and rejected requests so optional enrichment cannot abort
-  // an otherwise successful core snapshot.
-  let doubts: any[] = [];
-  let doubtsLoadFailed = false;
-  try {
-    const doubtResult = await doubtsQuery;
-    if (doubtResult.error) {
-      doubtsLoadFailed = true;
-      console.error(
-        "SCHOOL INTELLIGENCE: pending_teacher_doubts could not be loaded; " +
-          "rendering core teacher/log intelligence without doubt enrichment.",
-        {
-          code: doubtResult.error.code,
-          message: doubtResult.error.message,
-          details: doubtResult.error.details,
-          hint: doubtResult.error.hint,
-          schoolUuid,
-        }
-      );
-    } else {
-      doubts = doubtResult.data ?? [];
-    }
-  } catch (doubtError: any) {
-    // Network failures or rejected fetch promises may throw instead of
-    // returning a Supabase { error } result. Keep the failure explicit.
-    doubtsLoadFailed = true;
+  // Pending doubts are optional enrichment: preserve the existing fail-soft
+  // behavior while allowing the query to run beside the independent log read.
+  let doubts: any[] = doubtLoad.rows;
+  const doubtsLoadFailed = doubtLoad.failed;
+  if (doubtLoad.failed) {
+    const doubtError: any = doubtLoad.error;
     console.error(
-      "SCHOOL INTELLIGENCE: pending_teacher_doubts request rejected; " +
+      "SCHOOL INTELLIGENCE: pending_teacher_doubts could not be loaded; " +
         "rendering core teacher/log intelligence without doubt enrichment.",
       {
+        code: doubtError?.code,
         message: doubtError?.message ?? String(doubtError),
+        details: doubtError?.details,
+        hint: doubtError?.hint,
         schoolUuid,
       }
     );

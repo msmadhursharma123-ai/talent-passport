@@ -1,5 +1,5 @@
 import "./schoolIntelligence.css";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadCanonicalSchoolExamPreparation } from "../../examPreparationIntelligence/canonical/ExamPreparationCanonicalService";
 import { buildExamPreparationRange, todayExamPreparationDate } from "../../examPreparationIntelligence/canonical/ExamPreparationDate";
 import {
@@ -53,21 +53,32 @@ function filterRange(year:FilterYear,month:FilterMonth,period:Period,from:string
  return {start,endExclusive};
 }
 
-export default function SchoolAcademicIntelligencePage(){
+export default function SchoolAcademicIntelligencePage({ active = true }: { active?: boolean }){
  const [all,setAll]=useState<SchoolExamPreparationClassroom[]>([]),[loading,setLoading]=useState(true);
  const [search,setSearch]=useState("");
  const [year,setYear]=useState<FilterYear>("ALL"),[month,setMonth]=useState<FilterMonth>("ALL");
  const [period,setPeriod]=useState<Period>("ALL"),[from,setFrom]=useState(""),[to,setTo]=useState("");
+ const hasLoadedOnce=useRef(false);
+ const requestSequence=useRef(0);
+ const wasPageActive=useRef(active);
 
- useEffect(()=>{void load()},[year,month,period,from,to]);
+ useEffect(()=>{
+   if(!active){wasPageActive.current=false;return;}
+   const returningToPage=hasLoadedOnce.current&&!wasPageActive.current;
+   wasPageActive.current=true;
+   void load(returningToPage);
+ },[active,year,month,period,from,to]);
 
- async function load(){
+ async function load(silentRefresh=false){
+   const requestId=++requestSequence.current;
    const range=filterRange(year,month,period,from,to);
-   if(!range){setLoading(false);return;}
-   setLoading(true);
+   if(!range){if(!silentRefresh)setLoading(false);return;}
+   if(!silentRefresh)setLoading(true);
    try{
      const d=await loadCanonicalSchoolExamPreparation({startDate:range.start,endDateExclusive:range.endExclusive});
+     if(requestId!==requestSequence.current)return;
      const baseData=d??[];
+     hasLoadedOnce.current=true;
 
      // Commit the existing School Academic Intelligence projection first.
      // Re-raise is a non-blocking visual overlay only.
@@ -79,6 +90,7 @@ export default function SchoolAcademicIntelligencePage(){
            startDate:range.start,
            endDateExclusive:range.endExclusive,
          });
+         if(requestId!==requestSequence.current)return;
 
          setAll((currentAll)=>currentAll.map((classroom:any)=>({
            ...classroom,
@@ -111,7 +123,7 @@ export default function SchoolAcademicIntelligencePage(){
          console.error("SCHOOL ACADEMIC INTELLIGENCE RE-RAISE OVERLAY LOAD FAILED",reraiseError);
        }
      })();
-   }finally{setLoading(false)}
+   }finally{if(requestId===requestSequence.current)setLoading(false)}
  }
 
  const visible=useMemo(()=>{
