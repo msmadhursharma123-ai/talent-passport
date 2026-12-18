@@ -1,6 +1,6 @@
-import { getSchoolIntelligenceRawData, refreshSchoolIntelligenceRawDomains } from "../repository/SchoolIntelligenceRepository";
+import { getSchoolIntelligenceRawData, getSchoolDailyClassroomIntelligenceRawData, refreshSchoolIntelligenceRawDomains } from "../repository/SchoolIntelligenceRepository";
 import type { SchoolIntelligenceRawData, SchoolIntelligenceRefreshDomain } from "../repository/SchoolIntelligenceRepository";
-import { buildSchoolIntelligenceSnapshot } from "../analytics/SchoolIntelligenceEngine";
+import { buildSchoolIntelligenceSnapshot, buildDailyClassroomIntelligence, buildTeacherLiveStatus } from "../analytics/SchoolIntelligenceEngine";
 import { getLiveOverlayRawData } from "../../liveDoubtIntelligence/service/LiveSchoolIntelligenceOverlay";
 import type { SchoolIntelligenceSnapshot } from "../types/SchoolIntelligenceModels";
 
@@ -44,54 +44,24 @@ async function buildSnapshotWithOptionalLiveLayer(
     customEndDate
   );
 
-  const base = {
-    ...buildSchoolIntelligenceSnapshot(raw),
-    doubtsLoadFailed: raw.doubtsLoadFailed,
-  };
-
-  // The Live layer remains strictly additive. The important V15 contract is
-  // that the exact overlaid raw evidence used to calculate the page snapshot
-  // is retained beside that snapshot for any row-detail popup opened from the
-  // same page. This removes the previous second-fetch race/divergence.
-  const detailRaw = await getLiveOverlayRawData(
-    raw,
-    customStartDate,
-    customEndDate,
-  );
-
+  // Keep the exact overlaid raw evidence paired with its derived snapshot.
+  const detailRaw = await getLiveOverlayRawData(raw, customStartDate, customEndDate);
   if (detailRaw === raw) {
-    return { snapshot: base, detailRaw };
+    return { snapshot: { ...buildSchoolIntelligenceSnapshot(raw), doubtsLoadFailed: raw.doubtsLoadFailed }, detailRaw };
   }
-
-  // Preserve the original School Intelligence failure-isolation contract: if
-  // the live-overlay snapshot itself cannot be built, the page must retain
-  // the base snapshot and the popup must receive the same base raw evidence.
-  // Returning overlaid raw evidence with a base snapshot would recreate the
-  // very table/detail divergence V15 is designed to eliminate.
+  // Avoid building the full canonical snapshot twice on the successful Live
+  // overlay path. The base projection is retained only as a failure fallback.
   try {
-    const overlaid = {
-      ...buildSchoolIntelligenceSnapshot(detailRaw),
-      doubtsLoadFailed: detailRaw.doubtsLoadFailed,
-    };
-
-    return {
-      snapshot: {
-        ...base,
-        ...overlaid,
-        teacherLiveStatus:
-          Array.isArray(overlaid?.teacherLiveStatus) &&
-          overlaid.teacherLiveStatus.length > 0
-            ? overlaid.teacherLiveStatus
-            : base.teacherLiveStatus,
-      },
-      detailRaw,
-    };
+    const overlaid = { ...buildSchoolIntelligenceSnapshot(detailRaw), doubtsLoadFailed: detailRaw.doubtsLoadFailed };
+    const baseTeacherLiveStatus = buildTeacherLiveStatus(raw);
+    return { snapshot: {
+      ...overlaid,
+      teacherLiveStatus: Array.isArray(overlaid.teacherLiveStatus) && overlaid.teacherLiveStatus.length
+        ? overlaid.teacherLiveStatus : baseTeacherLiveStatus,
+    }, detailRaw };
   } catch (error) {
-    console.warn(
-      "OPTIONAL LIVE SCHOOL INTELLIGENCE SNAPSHOT BUILD FAILED; USING BASE SCHOOL INTELLIGENCE",
-      error,
-    );
-    return { snapshot: base, detailRaw: raw };
+    console.warn("OPTIONAL LIVE SCHOOL INTELLIGENCE SNAPSHOT BUILD FAILED; USING BASE SCHOOL INTELLIGENCE", error);
+    return { snapshot: { ...buildSchoolIntelligenceSnapshot(raw), doubtsLoadFailed: raw.doubtsLoadFailed }, detailRaw: raw };
   }
 }
 
@@ -175,4 +145,11 @@ export async function refreshSchoolIntelligenceDomains(
     console.warn("TARGETED LIVE SCHOOL INTELLIGENCE SNAPSHOT BUILD FAILED; USING MATCHED BASE EVIDENCE", error);
     return { snapshot: base, detailRaw: nextRaw };
   }
+}
+
+
+/** Narrow Classroom Intelligence loader; keeps its existing canonical projection. */
+export async function loadSchoolDailyClassroomIntelligence() {
+  const raw = await getSchoolDailyClassroomIntelligenceRawData();
+  return buildDailyClassroomIntelligence(raw);
 }

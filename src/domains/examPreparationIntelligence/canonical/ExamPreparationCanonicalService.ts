@@ -376,11 +376,10 @@ function finalizeCanonicalRows(
     );
 }
 
-export async function getCanonicalExamPreparationRows(
-  options: CanonicalExamPreparationOptions
+async function getCanonicalExamPreparationRowsForResolvedScope(
+  options: CanonicalExamPreparationOptions,
+  scope: { studentUuid?: string; assignmentIds: string[]; schoolUuid: string },
 ): Promise<CanonicalExamPreparationRow[]> {
-  const scope = await resolveScope(options);
-
   const assignmentIds = scope.assignmentIds;
 
   const [pendingRows, liveRows] = await Promise.all([
@@ -418,6 +417,13 @@ export async function getCanonicalExamPreparationRows(
     return applyCanonicalStudentNames(baseRows, scope.schoolUuid);
   }
   return baseRows;
+}
+
+export async function getCanonicalExamPreparationRows(
+  options: CanonicalExamPreparationOptions
+): Promise<CanonicalExamPreparationRow[]> {
+  const scope = await resolveScope(options);
+  return getCanonicalExamPreparationRowsForResolvedScope(options, scope);
 }
 
 /**
@@ -861,11 +867,16 @@ export async function loadCanonicalSchoolExamPreparation(
   const students = studentResult.data ?? [];
   const teachers = teacherResult.data ?? [];
 
-  const rows = await getCanonicalExamPreparationRows({
+  // Reuse school-scoped assignments and students already fetched above.
+  // Canonical reconciliation and filtering remain in the same shared core.
+  const rows = await getCanonicalExamPreparationRowsForResolvedScope({
     scope: "school",
     startDate: options.startDate,
     endDateExclusive: options.endDateExclusive,
     activeAssignmentsOnly: false,
+  }, {
+    assignmentIds: assignments.map((row: any) => String(row.id ?? "")).filter(Boolean),
+    schoolUuid: school.schoolUuid,
   });
 
   return buildSchoolExamPreparationResult(

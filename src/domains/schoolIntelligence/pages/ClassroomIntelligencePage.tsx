@@ -1,7 +1,7 @@
 import "./schoolIntelligence.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loadSchoolIntelligence } from "../viewmodels/SchoolIntelligenceViewModel";
-import type { SchoolIntelligenceSnapshot, SchoolTeacherDailyIntelligence } from "../types/SchoolIntelligenceModels";
+import { loadSchoolDailyClassroomIntelligence } from "../viewmodels/SchoolIntelligenceViewModel";
+import type { SchoolTeacherDailyIntelligence } from "../types/SchoolIntelligenceModels";
 import SchoolAnalyticsLoadingPopup from "../components/SchoolAnalyticsLoadingPopup";
 import { downloadStudentHealthAnalysis, savePreparedStudentHealthAnalysisPdf } from "../services/StudentHealthAnalysisPdfService";
 import type { PreparedStudentHealthAnalysisPdf } from "../services/StudentHealthAnalysisPdfService";
@@ -20,7 +20,7 @@ function dateLabel(v:string){
 }
 
 export default function ClassroomIntelligencePage({ active = true }: { active?: boolean }){
-  const [data,setData]=useState<SchoolIntelligenceSnapshot|null>(null);
+  const [data,setData]=useState<SchoolTeacherDailyIntelligence[]|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
@@ -40,7 +40,7 @@ export default function ClassroomIntelligencePage({ active = true }: { active?: 
     if(firstLoad){setLoading(true);setError("");}
     (async()=>{
       try{
-        const x=await loadSchoolIntelligence(undefined,undefined,undefined,{forceRefresh:!firstLoad});
+        const x=await loadSchoolDailyClassroomIntelligence();
         if(requestId!==requestSequence.current)return;
         setData(x);
         hasLoadedOnce.current=true;
@@ -60,7 +60,7 @@ export default function ClassroomIntelligencePage({ active = true }: { active?: 
     document.addEventListener("mousedown",close);return()=>document.removeEventListener("mousedown",close);
   },[]);
 
-  const options=useMemo(()=>data?.dailyClassroomIntelligence??[],[data]);
+  const options=useMemo(()=>data??[],[data]);
   const visible=useMemo(()=>selected.length?options.filter(t=>selected.includes(t.teacherUuid)):options,[options,selected]);
   const classroomCount=visible.reduce((n,t)=>n+t.classrooms.length,0);
   const label=selected.length===0?"All Teachers":selected.length===1

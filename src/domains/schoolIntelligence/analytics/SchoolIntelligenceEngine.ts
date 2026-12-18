@@ -119,7 +119,7 @@ function latestLogTime(log:any){
   const time=new Date(log.created_at ?? log.log_date ?? "").getTime();
   return Number.isFinite(time)?time:0;
 }
-function buildDailyClassroomIntelligence(raw:SchoolIntelligenceRawData):SchoolTeacherDailyIntelligence[]{
+export function buildDailyClassroomIntelligence(raw:SchoolIntelligenceRawData):SchoolTeacherDailyIntelligence[]{
   return raw.teachers.map(teacher=>{
     const assignments=raw.assignments.filter(a=>
       String(a.teacher_uuid)===String(teacher.teacher_uuid) && a.is_active!==false

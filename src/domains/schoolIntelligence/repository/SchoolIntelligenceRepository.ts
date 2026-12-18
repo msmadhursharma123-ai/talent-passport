@@ -235,6 +235,91 @@ export async function getSchoolIntelligenceRawData(
 
 
 
+/**
+ * Dedicated read model for the Classroom Intelligence page.
+ * It preserves the exact teacher/active-assignment/student scope and latest-log
+ * ordering used by buildDailyClassroomIntelligence, but only reads feedback
+ * for the latest published log of each displayed assignment. Historical Loop-2
+ * doubt rows and the full school Live overlay are not inputs to this projection.
+ */
+export async function getSchoolDailyClassroomIntelligenceRawData(): Promise<SchoolIntelligenceRawData> {
+  const identity = requireSchoolIdentity();
+  const schoolUuid = identity.schoolUuid;
+  const schoolName = identity.schoolName;
+  const supabase = getClient();
+  if (!schoolUuid) throw new Error("Authenticated school UUID is missing.");
+
+  const [teacherResult, assignmentResult, studentResult] = await Promise.all([
+    supabase.from("teachers_master")
+      .select("teacher_uuid,full_name,school_uuid,subject,is_active")
+      .eq("school_uuid", schoolUuid),
+    supabase.from("teacher_classroom_assignments")
+      .select("id,teacher_uuid,school_uuid,academic_year,is_active,class_name,section_name,subject_name")
+      .eq("school_uuid", schoolUuid)
+      .eq("is_active", true),
+    supabase.from("students_master")
+      .select("student_uuid,student_name,school_uuid,school_name,class_name,section_name")
+      .eq("school_uuid", schoolUuid),
+  ]);
+  if (teacherResult.error) throw teacherResult.error;
+  if (assignmentResult.error) throw assignmentResult.error;
+  if (studentResult.error) throw studentResult.error;
+
+  const teachers = teacherResult.data ?? [];
+  const assignments = assignmentResult.data ?? [];
+  let students = studentResult.data ?? [];
+  if (students.length === 0 && schoolName) {
+    const fallback = await supabase.from("students_master")
+      .select("student_uuid,student_name,school_uuid,school_name,class_name,section_name")
+      .eq("school_name", schoolName);
+    if (fallback.error) throw fallback.error;
+    students = fallback.data ?? [];
+  }
+
+  const assignmentIds = assignments.map((row: any) => row.id).filter(Boolean);
+  if (!assignmentIds.length) {
+    return { schoolUuid, schoolName, teachers, assignments, students, logs: [], feedback: [], doubts: [], doubtsLoadFailed: false };
+  }
+
+  const logResult = await supabase.from("teacher_daily_logs").select(
+    "id,teacher_assignment_uuid,chapter_name,topic_name,concepts_covered,page_from,page_to,homework_given,activity_conducted,teacher_notes,log_date,created_at,updated_at"
+  ).in("teacher_assignment_uuid", assignmentIds);
+  if (logResult.error) throw logResult.error;
+
+  const assignmentById = new Map(assignments.map((row: any) => [String(row.id), row]));
+  const logs = (logResult.data ?? []).map((log: any) => {
+    const assignment: any = assignmentById.get(String(log.teacher_assignment_uuid ?? ""));
+    return { ...log, teacher_uuid: assignment?.teacher_uuid ?? null,
+      school_uuid: assignment?.school_uuid ?? schoolUuid,
+      class_name: assignment?.class_name ?? "", section_name: assignment?.section_name ?? "",
+      subject_name: assignment?.subject_name ?? "" };
+  });
+
+  const latestLogByAssignment = new Map<string, any>();
+  const latestLogTime = (log: any) => {
+    const time = new Date(log.created_at ?? log.log_date ?? "").getTime();
+    return Number.isFinite(time) ? time : 0;
+  };
+  for (const log of logs) {
+    const key = String(log.teacher_assignment_uuid ?? "");
+    const current = latestLogByAssignment.get(key);
+    if (!current || latestLogTime(log) > latestLogTime(current)) latestLogByAssignment.set(key, log);
+  }
+  const latestLogIds = Array.from(new Set(Array.from(latestLogByAssignment.values())
+    .map((row: any) => row.id).filter(Boolean)));
+  let feedback: any[] = [];
+  if (latestLogIds.length) {
+    const feedbackResult = await supabase.from("student_daily_feedback").select(
+      "id,daily_log_uuid,student_uuid,submitted_at,teacher_uuid,school_uuid,class_name,section_name,subject_name,topic_name,understanding_level,concepts_not_understood,has_doubt"
+    ).eq("school_uuid", schoolUuid).in("daily_log_uuid", latestLogIds);
+    if (feedbackResult.error) throw feedbackResult.error;
+    feedback = feedbackResult.data ?? [];
+  }
+
+  return { schoolUuid, schoolName, teachers, assignments, students, logs, feedback, doubts: [], doubtsLoadFailed: false };
+}
+
+
 export type SchoolIntelligenceRefreshDomain = "structure" | "logs" | "feedback" | "doubts";
 
 /**
