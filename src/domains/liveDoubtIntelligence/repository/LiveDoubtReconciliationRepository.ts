@@ -319,43 +319,102 @@ export async function getExamPreparationLiveRowsForStudent(
   });
 }
 
+// V11 shared school Live evidence snapshot.
+// Share only concurrent reads: completed results are never cached. This keeps
+// the common school-scoped read coalesced across portal consumers without
+// allowing a time-based stale result to leak into Exam Canonical or reporting.
+// Invalidation advances a generation and detaches the old in-flight request.
+// Any caller awaiting an invalidated request transparently retries against the
+// new generation, so it cannot publish the stale result as its final answer.
+type SchoolLiveSnapshotFlight = {
+  generation: number;
+  promise: Promise<LiveDoubtRow[]>;
+};
+const schoolLiveSnapshotInFlight = new Map<string, SchoolLiveSnapshotFlight>();
+const schoolLiveSnapshotGeneration = new Map<string, number>();
+
+export function invalidateSchoolLiveSnapshot(schoolUuid?: string): void {
+  if (schoolUuid) {
+    schoolLiveSnapshotGeneration.set(schoolUuid, (schoolLiveSnapshotGeneration.get(schoolUuid) ?? 0) + 1);
+    schoolLiveSnapshotInFlight.delete(schoolUuid);
+    return;
+  }
+
+  for (const key of new Set([...schoolLiveSnapshotInFlight.keys(), ...schoolLiveSnapshotGeneration.keys()])) {
+    schoolLiveSnapshotGeneration.set(key, (schoolLiveSnapshotGeneration.get(key) ?? 0) + 1);
+  }
+  schoolLiveSnapshotInFlight.clear();
+}
+
 export async function getLiveDoubtsForSchool(
   schoolUuid: string,
   strict = false
 ): Promise<LiveDoubtRow[]> {
   if (!schoolUuid) return [];
 
-  try {
+  const generation = schoolLiveSnapshotGeneration.get(schoolUuid) ?? 0;
+  const pending = schoolLiveSnapshotInFlight.get(schoolUuid);
+  if (pending && pending.generation === generation) {
+    try {
+      const rows = await pending.promise;
+      // An invalidation can happen while this caller is awaiting the shared
+      // promise. Never let that caller settle with the pre-invalidation rows.
+      if ((schoolLiveSnapshotGeneration.get(schoolUuid) ?? 0) !== generation) {
+        return getLiveDoubtsForSchool(schoolUuid, strict);
+      }
+      return rows;
+    } catch (error) {
+      if ((schoolLiveSnapshotGeneration.get(schoolUuid) ?? 0) !== generation) {
+        return getLiveDoubtsForSchool(schoolUuid, strict);
+      }
+      if (isMissingLiveInfrastructure(error) && !strict) return [];
+      throw error;
+    }
+  }
+
+  let flight!: SchoolLiveSnapshotFlight;
+  const promise = (async () => {
     const supabase = client();
     return await readAllLiveDoubtsPaged(
       (afterId) => {
-        let query = supabase
-          .from("student_live_unresolved_doubts")
-          .select("*")
-          .eq("school_uuid", schoolUuid)
-          .order("id", { ascending: true })
-          .limit(LIVE_READ_PAGE_SIZE);
+        let query = supabase.from("student_live_unresolved_doubts").select("*")
+          .eq("school_uuid", schoolUuid).order("id", { ascending: true }).limit(LIVE_READ_PAGE_SIZE);
         if (afterId) query = query.gt("id", afterId);
         return query;
       },
       async () => {
-        const { count, error } = await supabase
-          .from("student_live_unresolved_doubts")
-          .select("id", { count: "exact", head: true })
-          .eq("school_uuid", schoolUuid);
+        const { count, error } = await supabase.from("student_live_unresolved_doubts")
+          .select("id", { count: "exact", head: true }).eq("school_uuid", schoolUuid);
         if (error) throw error;
-        if (typeof count !== "number") {
-          throw new Error("Live doubt count could not be verified; canonical learning metrics are unavailable.");
-        }
+        if (typeof count !== "number") throw new Error("Live doubt count could not be verified; canonical learning metrics are unavailable.");
         return count;
       }
     );
-  } catch (error) {
-    if (isMissingLiveInfrastructure(error)) {
-      if (strict) throw error;
-      return [];
+  })();
+  flight = { generation, promise };
+  schoolLiveSnapshotInFlight.set(schoolUuid, flight);
+
+  try {
+    const rows = await promise;
+    if ((schoolLiveSnapshotGeneration.get(schoolUuid) ?? 0) !== generation) {
+      return getLiveDoubtsForSchool(schoolUuid, strict);
     }
+    return rows;
+  } catch (error) {
+    // The creator of a flight must obey the same invalidation rule as callers
+    // that joined an existing flight. If invalidation happened while this
+    // request was pending, retry against the new generation before applying
+    // fail-soft handling; otherwise an obsolete missing-infrastructure error
+    // could incorrectly settle the caller with an empty snapshot.
+    if ((schoolLiveSnapshotGeneration.get(schoolUuid) ?? 0) !== generation) {
+      return getLiveDoubtsForSchool(schoolUuid, strict);
+    }
+    if (isMissingLiveInfrastructure(error) && !strict) return [];
     throw error;
+  } finally {
+    if (schoolLiveSnapshotInFlight.get(schoolUuid) === flight) {
+      schoolLiveSnapshotInFlight.delete(schoolUuid);
+    }
   }
 }
 
@@ -441,44 +500,12 @@ export async function getSchoolIntelligenceCurrentStateLiveRows(
 
   if (assignmentIds.length === 0) return [];
 
-  // Keep the same active-assignment school boundary used by School Intelligence
-  // itself. This prevents historical/inactive assignment Live rows from being
-  // introduced merely because the new current-state read is intentionally not
-  // date-filtered.
-  const rows: LiveDoubtRow[] = [];
-  const chunkSize = 100;
-  for (let i = 0; i < assignmentIds.length; i += chunkSize) {
-    const chunk = assignmentIds.slice(i, i + chunkSize);
-    rows.push(
-      ...(await readCurrentStateLiveRows(
-        (afterId) => {
-          let query = client()
-            .from("student_live_unresolved_doubts")
-            .select("*")
-            .eq("school_uuid", schoolUuid)
-            .in("teacher_assignment_uuid", chunk)
-            .order("id", { ascending: true })
-            .limit(LIVE_READ_PAGE_SIZE);
-          if (afterId) query = query.gt("id", afterId);
-          return query;
-        },
-        async () => {
-          const { count, error } = await client()
-            .from("student_live_unresolved_doubts")
-            .select("id", { count: "exact", head: true })
-            .eq("school_uuid", schoolUuid)
-            .in("teacher_assignment_uuid", chunk);
-          if (error) throw error;
-          if (typeof count !== "number") {
-            throw new Error("Live doubt count could not be verified; current-state analytics are unavailable.");
-          }
-          return count;
-        },
-      ))
-    );
-  }
-
-  return rows;
+  // Reuse the complete school snapshot, then preserve the active-assignment
+  // boundary exactly as before.
+  const activeIds = new Set(assignmentIds);
+  return (await getLiveDoubtsForSchool(schoolUuid)).filter((row: any) =>
+    activeIds.has(String(row?.teacher_assignment_uuid ?? "").trim()),
+  );
 }
 
 export async function getTeacherCurrentStateLiveRows(

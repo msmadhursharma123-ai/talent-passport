@@ -1,7 +1,7 @@
 import "./schoolIntelligence.css";
 import { useEffect,useMemo,useRef,useState } from "react";
 import jsPDF from "jspdf";
-import { loadSchoolIntelligence } from "../viewmodels/SchoolIntelligenceViewModel";
+import { loadSchoolTeacherLiveStatus } from "../viewmodels/TeacherIntelligenceLiveStatusViewModel";
 import type { SchoolTeacherLiveLecture, SchoolTeacherLiveStatus } from "../types/SchoolIntelligenceModels";
 import { downloadOrSharePdfBlob } from "../../../services/platform/nativeDocumentService";
 import { getSchoolTeacherAbsencesToday } from "../../teacherIntelligence/repository/TeacherDailyAttendanceRepository";
@@ -106,7 +106,7 @@ export default function TeacherIntelligencePage({ active = true }: { active?: bo
   setLoading(true);
   try{
     const [snapshotResult, absenceResult] = await Promise.allSettled([
-      loadSchoolIntelligence(undefined,undefined,undefined,{forceRefresh}),
+      loadSchoolTeacherLiveStatus(),
       getSchoolTeacherAbsencesToday(),
     ]);
 
@@ -118,7 +118,6 @@ export default function TeacherIntelligencePage({ active = true }: { active?: bo
       throw snapshotResult.reason;
     }
 
-    const x=snapshotResult.value;
     const absences=absenceResult.status==="fulfilled"?absenceResult.value:[];
     if(absenceResult.status==="rejected"){
       console.error("SCHOOL TEACHER ABSENCE STATUS LOAD FAILED",absenceResult.reason);
@@ -128,7 +127,7 @@ export default function TeacherIntelligencePage({ active = true }: { active?: bo
       absences.map(absence=>[absence.teacherUuid,absence] as const)
     );
 
-    const teacherStatuses=x.teacherLiveStatus??[];
+    const teacherStatuses=snapshotResult.value??[];
     const liveLogIds=teacherStatuses.flatMap(teacher=>
       (teacher.todayLectures??[]).map(lecture=>String(lecture.logUuid ?? "")).filter(Boolean)
     );

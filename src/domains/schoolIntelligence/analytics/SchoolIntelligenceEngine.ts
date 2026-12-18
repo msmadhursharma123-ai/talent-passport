@@ -234,7 +234,7 @@ function indiaTodayKey() {
   return `${year}-${month}-${day}`;
 }
 
-function buildTeacherLiveStatus(raw: SchoolIntelligenceRawData) {
+export function buildTeacherLiveStatus(raw: SchoolIntelligenceRawData) {
   const today = indiaTodayKey();
 
   return raw.teachers

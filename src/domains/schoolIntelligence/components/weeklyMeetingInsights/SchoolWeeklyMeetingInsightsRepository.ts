@@ -1,8 +1,8 @@
 import { getSupabaseClient } from "../../../../supabaseClient";
 import { requireSchoolIdentity } from "../../../../services/identityService";
 import {
-  getSchoolIntelligenceCurrentStateLiveRows,
-  getSchoolIntelligenceLiveRows,
+  getLiveDoubtsForSchool,
+  filterLiveRowsForCurrentState,
   mergeFeedbackUnderstandingLevels,
   mergePendingDoubtsWithLiveLedgerForReportingPeriod,
 } from "../../../liveDoubtIntelligence/repository/LiveDoubtReconciliationRepository";
@@ -126,14 +126,28 @@ export async function getSchoolWeeklyMeetingRawData(
 
   if (doubtResult.error) throw doubtResult.error;
 
-  const scopedLiveRows = await getSchoolIntelligenceCurrentStateLiveRows(
-    schoolUuid,
+  // Preserve the pre-shared-read Weekly Meeting contract exactly:
+  // - feedback reconciliation uses all school-scoped Live rows in the report
+  //   date window (the previous getSchoolIntelligenceLiveRows behaviour);
+  // - current-state doubt reconciliation uses active assignments only (the
+  //   previous getSchoolIntelligenceCurrentStateLiveRows behaviour).
+  // The assignment/log/Loop-2 datasets above remain all-years by design. Do
+  // not widen the Live doubt reconciliation scope to inactive historical
+  // assignments merely because those assignments remain in the report data.
+  const allSchoolLiveRows = await getLiveDoubtsForSchool(schoolUuid);
+  const activeWeeklyAssignmentIds = new Set(
+    assignments
+      .filter((row: any) => row?.is_active === true)
+      .map((row: any) => String(row?.id ?? "").trim())
+      .filter(Boolean),
   );
-  const feedbackLiveRows = await getSchoolIntelligenceLiveRows(
-    schoolUuid,
+  const scopedLiveRows = allSchoolLiveRows.filter((row: any) =>
+    activeWeeklyAssignmentIds.has(String(row?.teacher_assignment_uuid ?? "").trim()),
+  );
+  const feedbackLiveRows = filterLiveRowsForCurrentState(allSchoolLiveRows, {
     startDate,
-    endDate,
-  );
+    endDateInclusive: endDate,
+  });
   const rawDoubts = doubtResult.data ?? [];
   const effectiveFeedback = mergeFeedbackUnderstandingLevels(feedback, feedbackLiveRows);
   const effectiveDoubts = mergePendingDoubtsWithLiveLedgerForReportingPeriod(

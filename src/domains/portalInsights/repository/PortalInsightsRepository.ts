@@ -4,7 +4,7 @@ import { buildStudentChapterBreakdown } from "../../studentChapterBreakdown/anal
 import { isExamPreparationDateInRange } from "../../examPreparationIntelligence/canonical/ExamPreparationDate";
 import { getStudentLiveDoubtRows, filterLiveRowsForCurrentState, mergeFeedbackUnderstandingLevels, mergePendingDoubtsWithLiveLedgerForReportingPeriod } from "../../liveDoubtIntelligence/repository/LiveDoubtReconciliationRepository";
 import { getCanonicalExamPreparationRows } from "../../examPreparationIntelligence/canonical/ExamPreparationCanonicalService";
-import { getScalableLiveDoubtsForAssignments } from "../../examPreparationIntelligence/canonical/ExamPreparationScalableReadRepository";
+import { getLiveDoubtsForSchool } from "../../liveDoubtIntelligence/repository/LiveDoubtReconciliationRepository";
 import { loadTeacherDashboardRawSnapshot } from "../../teacherDashboard/repository/TeacherDashboardRepository";
 import { buildTeacherDashboardSnapshot } from "../../teacherDashboard/analytics/TeacherDashboardEngine";
 import { buildSchoolIntelligenceSnapshot } from "../../schoolIntelligence/analytics/SchoolIntelligenceEngine";
@@ -596,7 +596,8 @@ export async function loadSchoolPortalInsights(academicYear: SchoolAcademicYear 
   let effectiveDoubts = doubts;
   let liveOverlayFailed = false;
   try {
-    const liveRows = await getScalableLiveDoubtsForAssignments(Array.from(assignmentIds), schoolUuid);
+    const schoolLiveRows = await getLiveDoubtsForSchool(schoolUuid, true);
+    const liveRows = schoolLiveRows.filter((row: any) => assignmentIds.has(clean(row.teacher_assignment_uuid)));
     for (const row of liveRows) {
       const assignmentId = clean(row.teacher_assignment_uuid);
       if (!assignmentIds.has(assignmentId)) throw new Error("School Insights received a Live row outside the validated current-year assignment set.");

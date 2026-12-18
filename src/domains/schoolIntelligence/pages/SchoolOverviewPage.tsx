@@ -6,6 +6,7 @@ import {
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   loadSchoolIntelligenceWithDetailRaw,
+  refreshSchoolIntelligenceDomains,
 } from "../viewmodels/SchoolIntelligenceViewModel";
 import type {
   SchoolClassroomHealthRow,
@@ -23,7 +24,7 @@ import { getSchoolOverviewCardDetailRawData } from "../repository/SchoolOverview
 import { buildSchoolOverviewCardDetail } from "../analytics/SchoolOverviewCardDetailEngine";
 import type { SchoolOverviewCardDetailSnapshot, SchoolOverviewCardKey } from "../types/SchoolOverviewCardDetailModels";
 import type { SchoolOverviewTableRowDetailSnapshot } from "../types/SchoolOverviewTableRowDetailModels";
-import type { SchoolIntelligenceRawData } from "../repository/SchoolIntelligenceRepository";
+import type { SchoolIntelligenceRawData, SchoolIntelligenceRefreshDomain } from "../repository/SchoolIntelligenceRepository";
 import SchoolWeeklyMeetingInsights from "../components/weeklyMeetingInsights/SchoolWeeklyMeetingInsights";
 import SchoolAnalyticsLoadingPopup from "../components/SchoolAnalyticsLoadingPopup";
 import TrackRecordModal from "../../trackRecord/TrackRecordModal";
@@ -96,8 +97,9 @@ export default function SchoolOverviewPage({ onLogout, active = true }: { onLogo
   const tableDetailRequestRef = useRef(0);
   const tableDetailAssignmentUuidRef = useRef<string | null>(null);
   const refreshRequestRef = useRef(0);
+  const consumedLiveRefreshTickRef = useRef(0);
   const wasPageActiveRef = useRef(active);
-  const [liveRefreshTick, setLiveRefreshTick] = useState(0);
+  const [liveRefreshRequest, setLiveRefreshRequest] = useState<{ tick: number; domains: SchoolIntelligenceRefreshDomain[] }>({ tick: 0, domains: [] });
 
   const [classMenuOpen, setClassMenuOpen] = useState(false);
   const classMenuRef = useRef<HTMLDivElement | null>(null);
@@ -209,28 +211,42 @@ export default function SchoolOverviewPage({ onLogout, active = true }: { onLogo
     wasPageActiveRef.current = true;
     const schoolUuid = data?.schoolUuid;
     if (!schoolUuid) return;
-    if (returningToPage) setLiveRefreshTick(value => value + 1);
+    if (returningToPage) setLiveRefreshRequest(current => ({ tick: current.tick + 1, domains: Array.from(new Set([...current.domains, "structure", "logs", "doubts"])) }));
     const supabase = getSupabaseClient() as any;
     let subscriptionActive = true;
     let debounce: number | undefined;
-    const requestRefresh = () => {
+    let pendingDomains = new Set<SchoolIntelligenceRefreshDomain>();
+    const requestRefresh = (domain: SchoolIntelligenceRefreshDomain) => {
+      pendingDomains.add(domain);
       if (debounce !== undefined) window.clearTimeout(debounce);
       debounce = window.setTimeout(() => {
-        if (subscriptionActive) setLiveRefreshTick(value => value + 1);
+        if (!subscriptionActive) return;
+        const domains = Array.from(pendingDomains);
+        pendingDomains.clear();
+        setLiveRefreshRequest(current => ({ tick: current.tick + 1, domains: Array.from(new Set([...current.domains, ...domains])) }));
       }, 1200);
     };
     const channel = supabase?.channel?.(`school-overview-live-${schoolUuid}`);
     if (channel?.on) {
       channel
-        .on("postgres_changes", { event: "*", schema: "public", table: "student_daily_feedback", filter: `school_uuid=eq.${schoolUuid}` }, requestRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "student_daily_feedback", filter: `school_uuid=eq.${schoolUuid}` }, () => requestRefresh("feedback"))
         // These tables are assignment-scoped in the repository query. Their
         // payload is intentionally ignored; the normal RLS-scoped loader
         // fetches authoritative rows for the authenticated school.
-        .on("postgres_changes", { event: "*", schema: "public", table: "teacher_daily_logs" }, requestRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "pending_teacher_doubts" }, requestRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "teacher_daily_logs" }, () => requestRefresh("logs"))
+        .on("postgres_changes", { event: "*", schema: "public", table: "pending_teacher_doubts" }, () => requestRefresh("doubts"))
+        .on("postgres_changes", { event: "*", schema: "public", table: "teachers_master", filter: `school_uuid=eq.${schoolUuid}` }, () => requestRefresh("structure"))
+        .on("postgres_changes", { event: "*", schema: "public", table: "teacher_classroom_assignments", filter: `school_uuid=eq.${schoolUuid}` }, () => requestRefresh("structure"))
+        .on("postgres_changes", { event: "*", schema: "public", table: "students_master", filter: `school_uuid=eq.${schoolUuid}` }, () => requestRefresh("structure"))
         .subscribe();
     }
-    const poll = window.setInterval(requestRefresh, 30000);
+    const poll = window.setInterval(() => {
+      // Poll mutable evidence and lightweight school structure metadata. This
+      // catches missed Realtime events for assignment transfers/enrolments.
+      requestRefresh("structure");
+      requestRefresh("logs");
+      requestRefresh("doubts");
+    }, 30000);
     return () => {
       subscriptionActive = false;
       if (debounce !== undefined) window.clearTimeout(debounce);
@@ -239,51 +255,50 @@ export default function SchoolOverviewPage({ onLogout, active = true }: { onLogo
     };
   }, [active, data?.schoolUuid]);
 
-  // A refresh always reloads the table snapshot and its matching raw evidence
-  // together. A monotonically increasing request token prevents an older
-  // network response from overwriting a newer event-triggered refresh.
+  // Realtime and fallback polling refresh only the invalidated evidence
+  // domains. The ViewModel commits a rebuilt snapshot with the exact raw
+  // evidence used to calculate it; request generations suppress stale results.
   useEffect(() => {
-    // Do not start a live refresh while a new date-range snapshot is loading.
-    // A Realtime event during that transition must not fetch/publish the prior period.
-    if (!active || loading || liveRefreshTick === 0 || !selectedPeriod) return;
+    if (!active || loading || liveRefreshRequest.tick === 0 || liveRefreshRequest.tick <= consumedLiveRefreshTickRef.current || !selectedPeriod || !tableDetailRaw) return;
+    const consumedTick = liveRefreshRequest.tick;
+    consumedLiveRefreshTickRef.current = consumedTick;
+    const requestedDomains = liveRefreshRequest.domains;
     let cancelled = false;
     const requestId = ++refreshRequestRef.current;
+    const baseRaw = tableDetailRaw;
+    const domains: SchoolIntelligenceRefreshDomain[] = requestedDomains.length ? requestedDomains : ["structure", "logs", "doubts"];
     const reload = async () => {
       try {
-        const loaded = range === "custom"
-          ? await loadSchoolIntelligenceWithDetailRaw(undefined, selectedPeriod.startDate, selectedPeriod.endDate, { forceRefresh: true })
-          : await loadSchoolIntelligenceWithDetailRaw(Number(range) as 30 | 60 | 90, undefined, undefined, { forceRefresh: true });
+        const loaded = await refreshSchoolIntelligenceDomains(
+          baseRaw,
+          domains,
+          selectedPeriod.startDate,
+          selectedPeriod.endDate,
+        );
         if (cancelled || requestId !== refreshRequestRef.current) return;
         setData(loaded.snapshot);
         setTableDetailRaw(loaded.detailRaw);
-        // Resolve popup ownership only after the request completes. The admin
-        // may have switched rows or closed the popup while the fetch was in flight.
+        // Consume only after the paired snapshot/evidence generation commits.
+        // If a newer event arrived in flight, its tick and unioned domains stay queued.
+        setLiveRefreshRequest(current => current.tick === consumedTick ? { ...current, domains: [] } : current);
         const currentAssignmentUuid = tableDetailAssignmentUuidRef.current;
         if (currentAssignmentUuid) {
           const rowTotal = loaded.snapshot.classrooms.find(
             row => row.assignmentUuid === currentAssignmentUuid,
           )?.totalStudents ?? 0;
           const next = buildSchoolOverviewTableRowDetail(
-            loaded.detailRaw,
-            currentAssignmentUuid,
-            selectedPeriod,
-            rowTotal,
+            loaded.detailRaw, currentAssignmentUuid, selectedPeriod, rowTotal,
           );
-          if (
-            !cancelled &&
-            requestId === refreshRequestRef.current &&
-            tableDetailAssignmentUuidRef.current === currentAssignmentUuid
-          ) setTableDetailSnapshot(next);
+          if (!cancelled && requestId === refreshRequestRef.current &&
+              tableDetailAssignmentUuidRef.current === currentAssignmentUuid) setTableDetailSnapshot(next);
         }
       } catch (refreshError) {
-        // Keep the last known-good paired snapshot visible on transient failure.
-        // The next Realtime event or polling cycle retries without blanking UI.
-        console.warn("School Overview live refresh failed; retaining last valid snapshot.", refreshError);
+        console.warn("School Overview targeted live refresh failed; retaining last known-good paired snapshot.", refreshError);
       }
     };
     void reload();
     return () => { cancelled = true; };
-  }, [active, liveRefreshTick, selectedPeriod, range, loading]);
+  }, [active, liveRefreshRequest, selectedPeriod, loading, tableDetailRaw]);
 
   const classOptions = useMemo(() => {
     if (!data) return [];

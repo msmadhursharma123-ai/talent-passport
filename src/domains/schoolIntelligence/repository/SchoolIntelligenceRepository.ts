@@ -233,6 +233,144 @@ export async function getSchoolIntelligenceRawData(
   };
 }
 
+
+
+export type SchoolIntelligenceRefreshDomain = "structure" | "logs" | "feedback" | "doubts";
+
+/**
+ * Refresh only the evidence domain(s) invalidated by a School Overview event.
+ * The returned raw object is immutable and complete: untouched evidence is
+ * retained from the last committed raw snapshot, while dependent feedback is
+ * refreshed together with logs. Callers must commit this raw object and the
+ * snapshot built from it as one pair.
+ */
+export async function refreshSchoolIntelligenceRawDomains(
+  previous: SchoolIntelligenceRawData,
+  domains: SchoolIntelligenceRefreshDomain[],
+  startDate?: string,
+  endDate?: string,
+): Promise<SchoolIntelligenceRawData> {
+  const identity = requireSchoolIdentity();
+  if (!identity.schoolUuid || identity.schoolUuid !== previous.schoolUuid) {
+    throw new Error("School identity changed; reload School Overview before refreshing evidence.");
+  }
+  const requested = new Set(domains);
+  if (!requested.size) return previous;
+  const supabase = getClient();
+  let nextTeachers = previous.teachers ?? [];
+  let nextAssignments = previous.assignments ?? [];
+  let nextStudents = previous.students ?? [];
+
+  if (requested.has("structure")) {
+    const [teacherResult, assignmentResult, studentResult] = await Promise.all([
+      supabase.from("teachers_master")
+        .select("teacher_uuid,full_name,school_uuid,subject,is_active")
+        .eq("school_uuid", previous.schoolUuid),
+      supabase.from("teacher_classroom_assignments")
+        .select("id,teacher_uuid,school_uuid,academic_year,is_active,class_name,section_name,subject_name")
+        .eq("school_uuid", previous.schoolUuid)
+        .eq("is_active", true),
+      supabase.from("students_master")
+        .select("student_uuid,student_name,school_uuid,school_name,class_name,section_name")
+        .eq("school_uuid", previous.schoolUuid),
+    ]);
+    if (teacherResult.error) throw teacherResult.error;
+    if (assignmentResult.error) throw assignmentResult.error;
+    if (studentResult.error) throw studentResult.error;
+    nextTeachers = teacherResult.data ?? [];
+    nextAssignments = assignmentResult.data ?? [];
+    nextStudents = studentResult.data ?? [];
+    if (nextStudents.length === 0 && previous.schoolName) {
+      const fallback = await supabase.from("students_master")
+        .select("student_uuid,student_name,school_uuid,school_name,class_name,section_name")
+        .eq("school_name", previous.schoolName);
+      if (fallback.error) throw fallback.error;
+      nextStudents = fallback.data ?? [];
+    }
+    const signature = (rows: any[]) => rows.map((row: any) => [
+      row.id, row.teacher_uuid, row.school_uuid, row.academic_year,
+      row.is_active, row.class_name, row.section_name, row.subject_name,
+    ].map(value => String(value ?? "")).join("|")).sort().join("\n");
+    if (signature(nextAssignments) !== signature(previous.assignments ?? [])) {
+      // Assignment additions, deactivations, transfers or metadata edits change
+      // the authoritative evidence boundary and its classroom attribution.
+      requested.add("logs");
+      requested.add("feedback");
+      requested.add("doubts");
+    }
+  }
+
+  const assignmentIds = Array.from(new Set((nextAssignments ?? [])
+    .filter((row: any) => row?.is_active === true)
+    .map((row: any) => String(row?.id ?? "").trim()).filter(Boolean)));
+  if (!assignmentIds.length) {
+    // Preserve V9's empty-assignment rule: do not trigger any school-wide Live
+    // query here. Empty evidence is authoritative for the current assignments.
+    return { ...previous, teachers: nextTeachers, assignments: nextAssignments, students: nextStudents, logs: [], feedback: [], doubts: [], doubtsLoadFailed: false };
+  }
+  const withDates = (query: any, field: string) => {
+    let next = query;
+    if (startDate) next = next.gte(field, startDate);
+    if (endDate) next = next.lte(field, endDate);
+    return next;
+  };
+  let nextLogs = previous.logs ?? [];
+  let nextFeedback = previous.feedback ?? [];
+  let nextDoubts = previous.doubts ?? [];
+  let doubtsLoadFailed = previous.doubtsLoadFailed;
+
+  if (requested.has("logs")) {
+    const logResult = await withDates(supabase.from("teacher_daily_logs").select(
+      "id,teacher_assignment_uuid,chapter_name,topic_name,concepts_covered,page_from,page_to,homework_given,activity_conducted,teacher_notes,log_date,created_at,updated_at"
+    ).in("teacher_assignment_uuid", assignmentIds), "log_date");
+    if (logResult.error) throw logResult.error;
+    const assignmentById = new Map((nextAssignments ?? []).map((a: any) => [String(a.id), a]));
+    nextLogs = (logResult.data ?? []).map((log: any) => {
+      const assignment: any = assignmentById.get(String(log.teacher_assignment_uuid ?? ""));
+      return { ...log, teacher_uuid: assignment?.teacher_uuid ?? null,
+        school_uuid: assignment?.school_uuid ?? previous.schoolUuid,
+        class_name: assignment?.class_name ?? "", section_name: assignment?.section_name ?? "",
+        subject_name: assignment?.subject_name ?? "" };
+    });
+    // Feedback is dependent on the refreshed log set; never combine new logs
+    // with feedback belonging to a previous log snapshot.
+    requested.add("feedback");
+    requested.add("doubts");
+  }
+
+  if (requested.has("feedback")) {
+    const logIds = Array.from(new Set(nextLogs.map((row: any) => String(row?.id ?? "").trim()).filter(Boolean)));
+    if (!logIds.length) nextFeedback = [];
+    else {
+      let query = supabase.from("student_daily_feedback").select(
+        "id,daily_log_uuid,student_uuid,submitted_at,teacher_uuid,school_uuid,class_name,section_name,subject_name,topic_name,understanding_level,concepts_not_understood,has_doubt"
+      ).eq("school_uuid", previous.schoolUuid).in("daily_log_uuid", logIds);
+      const feedbackResult = await query;
+      if (feedbackResult.error) throw feedbackResult.error;
+      nextFeedback = feedbackResult.data ?? [];
+    }
+  }
+
+  if (requested.has("doubts")) {
+    try {
+      const doubtResult = await withDates(supabase.from("pending_teacher_doubts").select(
+        "id,student_uuid,student_name,teacher_assignment_uuid,daily_log_uuid,status,student_response,school_name,class_name,section_name,subject_name,previous_topic_name,previous_difficult_concept,log_date,doubt_resolved,revision_checked_at,created_at"
+      ).in("teacher_assignment_uuid", assignmentIds), "log_date");
+      if (doubtResult.error) throw doubtResult.error;
+      nextDoubts = doubtResult.data ?? [];
+      doubtsLoadFailed = false;
+    } catch (error: any) {
+      // Match the original repository's optional Loop-2 fail-soft contract.
+      nextDoubts = previous.doubts ?? [];
+      doubtsLoadFailed = true;
+      console.error("SCHOOL OVERVIEW TARGETED DOUBT REFRESH FAILED; retaining last valid doubt evidence.", error);
+    }
+  }
+
+  return { ...previous, teachers: nextTeachers, assignments: nextAssignments, students: nextStudents, logs: nextLogs, feedback: nextFeedback,
+    doubts: nextDoubts, doubtsLoadFailed };
+}
+
 /* =========================================================
    CLASSROOM VERIFICATION METRICS
    ---------------------------------------------------------

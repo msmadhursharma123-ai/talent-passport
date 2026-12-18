@@ -1,10 +1,12 @@
-import { getSchoolIntelligenceRawData } from "../repository/SchoolIntelligenceRepository";
+import { getSchoolIntelligenceRawData, refreshSchoolIntelligenceRawDomains } from "../repository/SchoolIntelligenceRepository";
+import type { SchoolIntelligenceRawData, SchoolIntelligenceRefreshDomain } from "../repository/SchoolIntelligenceRepository";
 import { buildSchoolIntelligenceSnapshot } from "../analytics/SchoolIntelligenceEngine";
 import { getLiveOverlayRawData } from "../../liveDoubtIntelligence/service/LiveSchoolIntelligenceOverlay";
 import type { SchoolIntelligenceSnapshot } from "../types/SchoolIntelligenceModels";
-import type { SchoolIntelligenceRawData } from "../repository/SchoolIntelligenceRepository";
+
 import { getCurrentSchool } from "../../../services/identityService";
 import { readSchoolPageCache, writeSchoolPageCache } from "../schoolPageCache";
+import { invalidateSchoolLiveSnapshot } from "../../liveDoubtIntelligence/repository/LiveDoubtReconciliationRepository";
 
 function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
@@ -112,6 +114,7 @@ export async function loadSchoolIntelligenceWithDetailRaw(
   }
 
   const schoolUuid = getCurrentSchool()?.schoolUuid;
+  if (options?.forceRefresh && schoolUuid) invalidateSchoolLiveSnapshot(schoolUuid);
   const cacheKey = schoolCacheKey(schoolUuid, startDate, endDate);
   const detailRawKey = schoolDetailRawCacheKey(schoolUuid, startDate, endDate);
 
@@ -147,4 +150,29 @@ export async function loadSchoolIntelligence(
     options,
   );
   return result.snapshot;
+}
+
+
+/** Targeted Realtime/poll refresh. Snapshot and detail evidence are returned
+ * together so the table and its popup can never observe different generations. */
+export async function refreshSchoolIntelligenceDomains(
+  previousRaw: SchoolIntelligenceRawData,
+  domains: SchoolIntelligenceRefreshDomain[],
+  startDate?: string,
+  endDate?: string,
+): Promise<{ snapshot: SchoolIntelligenceSnapshot; detailRaw: SchoolIntelligenceRawData }> {
+  invalidateSchoolLiveSnapshot(previousRaw.schoolUuid);
+  const nextRaw = await refreshSchoolIntelligenceRawDomains(previousRaw, domains, startDate, endDate);
+  const base = { ...buildSchoolIntelligenceSnapshot(nextRaw), doubtsLoadFailed: nextRaw.doubtsLoadFailed };
+  const detailRaw = await getLiveOverlayRawData(nextRaw, startDate, endDate);
+  if (detailRaw === nextRaw) return { snapshot: base, detailRaw };
+  try {
+    const overlaid = { ...buildSchoolIntelligenceSnapshot(detailRaw), doubtsLoadFailed: detailRaw.doubtsLoadFailed };
+    return { snapshot: { ...base, ...overlaid,
+      teacherLiveStatus: Array.isArray(overlaid.teacherLiveStatus) && overlaid.teacherLiveStatus.length
+        ? overlaid.teacherLiveStatus : base.teacherLiveStatus }, detailRaw };
+  } catch (error) {
+    console.warn("TARGETED LIVE SCHOOL INTELLIGENCE SNAPSHOT BUILD FAILED; USING MATCHED BASE EVIDENCE", error);
+    return { snapshot: base, detailRaw: nextRaw };
+  }
 }
