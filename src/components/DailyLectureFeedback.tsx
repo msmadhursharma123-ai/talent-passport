@@ -50,6 +50,17 @@ import {
   requireIdentity,
 } from "../services/identityService";
 import { getSupabaseClient } from "../supabaseClient";
+import CreditHistoryModal from "./opportunities/CreditHistoryModal";
+import {
+  buildMonthlyTalentCreditHistory,
+  getIndiaCreditRolloverDelay,
+  getIndiaCreditSnapshotDate,
+  type MonthlyTalentCreditRow,
+} from "../data/monthlyTalentCreditHistory";
+import {
+  getMonthlyCreditHistorySnapshot,
+  isMonthlyStudentIdentityAvailable,
+} from "../data/monthlyCreditHistoryRepository";
 
 import {
   hasLoop1VerificationQuestion,
@@ -60,9 +71,23 @@ import MultiCrossQuestionFlow, { type MultiCrossQuestion, type MultiCrossQuestio
 import Loop2MultiCrossQuestionFlow from "./Loop2MultiCrossQuestionFlow";
 
 import {
-  calculateDailyFeedbackCreditSummaryFromLogs,
   isStudentLoop2Response,
 } from "../data/creditEngine";
+
+// Match the V46 dashboard's guarded monotonic clock: partial browser/WebView
+// performance implementations must not turn a successful history read into an error.
+function getDailyFeedbackCreditMonotonicNow() {
+  try {
+    if (typeof performance !== "undefined" && typeof performance.now === "function") {
+      const value = performance.now();
+      if (Number.isFinite(value)) return value;
+    }
+  } catch {
+    // A partial performance polyfill must not disable monthly credit history.
+  }
+  return Date.now();
+}
+
 
 interface FeedbackStatementRow {
   id: string;
@@ -910,6 +935,18 @@ export default function DailyLectureFeedback() {
   const [dailyFeedbackLostCredits, setDailyFeedbackLostCredits] = useState(0);
   const [dailyFeedbackTotalCredits, setDailyFeedbackTotalCredits] = useState(0);
   const [isLoadingCreditSummary, setIsLoadingCreditSummary] = useState(true);
+  const [monthlyCreditHistory, setMonthlyCreditHistory] = useState<MonthlyTalentCreditRow[]>([]);
+  const [showCreditHistory, setShowCreditHistory] = useState(false);
+  const [monthlyHistoryStatus, setMonthlyHistoryStatus] =
+    useState<"loading" | "ready" | "error">("loading");
+  const [monthlyCurrentMonthLabel, setMonthlyCurrentMonthLabel] = useState("");
+  const [monthlySnapshotAt, setMonthlySnapshotAt] = useState<string | null>(null);
+  const [monthlySnapshotRequestElapsedMs, setMonthlySnapshotRequestElapsedMs] = useState(0);
+  const monthlyHistoryRequestRef = useRef(0);
+  const monthlyHistoryMonthRef = useRef("");
+  const [creditHistoryViewportWidth, setCreditHistoryViewportWidth] = useState(
+    typeof window !== "undefined" ? window.innerWidth : 1024,
+  );
 
   const [subjectOptions, setSubjectOptions] = useState<string[]>([]);
   const [statementSubject, setStatementSubject] = useState("");
@@ -931,9 +968,71 @@ export default function DailyLectureFeedback() {
   }, [crossQuestionImageViewerUrl]);
 
   useEffect(() => {
+    const updateViewportWidth = () => setCreditHistoryViewportWidth(window.innerWidth);
+    window.addEventListener("resize", updateViewportWidth, { passive: true });
+    updateViewportWidth();
+    return () => window.removeEventListener("resize", updateViewportWidth);
+  }, []);
+
+  useEffect(() => {
     void loadPageData();
     void loadDailyFeedbackCreditSummary();
+    return () => {
+      monthlyHistoryRequestRef.current += 1;
+    };
   }, []);
+
+  // Refresh from the authoritative database snapshot at the 00:01 Asia/Kolkata
+  // accounting rollover. The local device clock never decides the month.
+  useEffect(() => {
+    if (!monthlySnapshotAt || monthlyHistoryStatus !== "ready") return;
+    const delay = getIndiaCreditRolloverDelay(
+      monthlySnapshotAt,
+      monthlySnapshotRequestElapsedMs,
+    );
+    if (delay === null) return;
+    const timer = window.setTimeout(() => {
+      void loadDailyFeedbackCreditSummary();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [monthlySnapshotAt, monthlySnapshotRequestElapsedMs, monthlyHistoryStatus]);
+
+  // Retry transient initial/RPC failures once student identity is available.
+  useEffect(() => {
+    if (monthlyHistoryStatus !== "error") return;
+    const timer = window.setInterval(() => {
+      const ready = isMonthlyStudentIdentityAvailable(() => {
+        try {
+          return requireIdentity();
+        } catch {
+          return null;
+        }
+      });
+      if (ready) void loadDailyFeedbackCreditSummary();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [monthlyHistoryStatus]);
+
+  // Browser resume can suspend rollover timers; refresh with a new DB snapshot.
+  useEffect(() => {
+    if (!monthlySnapshotAt || monthlyHistoryStatus !== "ready") return;
+    let pending = false;
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || pending) return;
+      pending = true;
+      void loadDailyFeedbackCreditSummary().finally(() => {
+        pending = false;
+      });
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [monthlySnapshotAt, monthlyHistoryStatus]);
 
   useEffect(() => {
     if (!loop1VerificationLogId || loop1VerificationLogId === expandedCard) return;
@@ -1548,67 +1647,77 @@ export default function DailyLectureFeedback() {
   }
 
   async function loadDailyFeedbackCreditSummary() {
+    const requestId = ++monthlyHistoryRequestRef.current;
     setIsLoadingCreditSummary(true);
+    setMonthlyHistoryStatus("loading");
 
     try {
-      const [
-        logsResult,
-        feedbackResult,
-        loop2Result,
-        creditStartResult,
-      ] = await Promise.allSettled([
-        getStudentDailyLectureLogs(),
-        getStudentFeedbackHistory(),
-        getStudentLoop2FeedbackHistory(),
-        getStudentFeedbackCreditStartDate(),
-      ]);
-
-      if (logsResult.status === "rejected") {
-        throw logsResult.reason;
-      }
-
-      if (feedbackResult.status === "rejected") {
-        throw feedbackResult.reason;
-      }
-
-      if (creditStartResult.status === "rejected") {
-        throw creditStartResult.reason;
-      }
-
-      const allLectureLogs = logsResult.value ?? [];
-      const feedbackHistory = feedbackResult.value ?? [];
-      const loop2History =
-        loop2Result.status === "fulfilled" ? loop2Result.value ?? [] : [];
-
-      if (loop2Result.status === "rejected") {
-        console.error(
-          "LOOP-2 CREDIT HISTORY LOAD FAILED — LOOP-1 CREDIT PRESERVED",
-          loop2Result.reason
-        );
-      }
-
-      const today = getIndiaTodayKey();
-
-      const summary = calculateDailyFeedbackCreditSummaryFromLogs(
-        allLectureLogs,
-        feedbackHistory,
-        today,
-        {
-          studentCreatedAt: creditStartResult.value,
-          loop2History,
+      const identityReady = isMonthlyStudentIdentityAvailable(() => {
+        try {
+          return requireIdentity();
+        } catch {
+          return null;
         }
-      );
+      });
+      if (!identityReady) {
+        throw new Error("Student identity is not ready for monthly credit history.");
+      }
 
-      setDailyFeedbackEarnedCredits(summary.earnedCredits);
-      setDailyFeedbackLostCredits(summary.lostCredits);
-      setDailyFeedbackTotalCredits(summary.totalCredits);
+      const requestStartedAt = getDailyFeedbackCreditMonotonicNow();
+      const snapshot = await getMonthlyCreditHistorySnapshot();
+      if (requestId !== monthlyHistoryRequestRef.current) return;
+
+      const snapshotDate = getIndiaCreditSnapshotDate(String(snapshot.snapshot_at ?? ""));
+      if (!snapshotDate) {
+        throw new Error("Monthly credit snapshot has an invalid India accounting date.");
+      }
+      const snapshotMonthKey = snapshotDate.slice(0, 7);
+
+      // The database snapshot is authoritative for the 00:01 IST rollover.
+      if (monthlyHistoryMonthRef.current !== snapshotMonthKey) {
+        monthlyHistoryMonthRef.current = snapshotMonthKey;
+        setMonthlyCreditHistory([]);
+        setDailyFeedbackEarnedCredits(0);
+        setDailyFeedbackLostCredits(0);
+        setDailyFeedbackTotalCredits(0);
+      }
+
+      const studentCreatedAt =
+        snapshot.student_created_at || await getStudentFeedbackCreditStartDate();
+      if (requestId !== monthlyHistoryRequestRef.current) return;
+
+      const rows = buildMonthlyTalentCreditHistory(
+        snapshot.lecture_logs ?? [],
+        snapshot.feedback_rows ?? [],
+        snapshot.loop2_rows ?? [],
+        studentCreatedAt,
+        snapshotDate,
+      );
+      const currentMonth = rows.find((row) => row.monthKey === snapshotMonthKey);
+
+      setMonthlyCreditHistory(rows);
+      setDailyFeedbackEarnedCredits(currentMonth?.earnedCredits ?? 0);
+      setDailyFeedbackLostCredits(currentMonth?.lostCredits ?? 0);
+      setDailyFeedbackTotalCredits(currentMonth?.netCredits ?? 0);
+      setMonthlyCurrentMonthLabel(
+        new Intl.DateTimeFormat("en-IN", {
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Kolkata",
+        }).format(new Date(`${snapshotMonthKey}-01T12:00:00+05:30`)),
+      );
+      const requestFinishedAt = getDailyFeedbackCreditMonotonicNow();
+      setMonthlySnapshotRequestElapsedMs(Math.max(0, requestFinishedAt - requestStartedAt));
+      setMonthlySnapshotAt(String(snapshot.snapshot_at));
+      setMonthlyHistoryStatus("ready");
     } catch (error) {
-      console.error("DAILY FEEDBACK CREDIT SUMMARY LOAD FAILED", error);
-      setDailyFeedbackEarnedCredits(0);
-      setDailyFeedbackLostCredits(0);
-      setDailyFeedbackTotalCredits(0);
+      if (requestId !== monthlyHistoryRequestRef.current) return;
+      console.error("MONTHLY DAILY FEEDBACK CREDIT HISTORY LOAD FAILED", error);
+      setMonthlyHistoryStatus("error");
     } finally {
-      setIsLoadingCreditSummary(false);
+      if (requestId === monthlyHistoryRequestRef.current) {
+        setIsLoadingCreditSummary(false);
+      }
     }
   }
 
@@ -6298,12 +6407,19 @@ return (
             <div className="dlf-eyebrow">DAILY FEEDBACK CREDITS</div>
             <h2 className="dlf-title">Academic Feedback Credit Ledger</h2>
             <p className="dlf-copy">
-              Earn 1 credit for every submitted Loop 1 or Loop 2 feedback.
+              {monthlyCurrentMonthLabel
+                ? `${monthlyCurrentMonthLabel} · Current month's credits`
+                : "Current month's credits"}
+              {" · "}Earn 1 credit for every submitted Loop 1 or Loop 2 feedback.
               Lose 10 credits for every missed eligible feedback.
             </p>
           </div>
           <div className="dlf-ledger-count">
-            {isLoadingCreditSummary ? "CALCULATING" : "LIVE"}
+            {isLoadingCreditSummary
+              ? "CALCULATING"
+              : monthlyHistoryStatus === "error"
+                ? "UNAVAILABLE"
+                : "LIVE"}
           </div>
         </div>
 
@@ -6312,7 +6428,7 @@ return (
             <div className="dlf-credit-card-inner">
               <div className="dlf-credit-label">CREDITS EARNED</div>
               <div className="dlf-credit-value">
-                {isLoadingCreditSummary ? "—" : dailyFeedbackEarnedCredits}
+                {monthlyHistoryStatus === "ready" && !isLoadingCreditSummary ? dailyFeedbackEarnedCredits : "—"}
               </div>
               <div className="dlf-credit-copy">
                 +1 for every submitted Loop 1 or Loop 2 feedback
@@ -6324,7 +6440,7 @@ return (
             <div className="dlf-credit-card-inner">
               <div className="dlf-credit-label">CREDITS LOST</div>
               <div className="dlf-credit-value">
-                {isLoadingCreditSummary ? "—" : dailyFeedbackLostCredits}
+                {monthlyHistoryStatus === "ready" && !isLoadingCreditSummary ? dailyFeedbackLostCredits : "—"}
               </div>
               <div className="dlf-credit-copy">
                 -10 for every eligible Loop 1 or Loop 2 feedback that was missed
@@ -6336,7 +6452,7 @@ return (
             <div className="dlf-credit-card-inner">
               <div className="dlf-credit-label">TOTAL CREDITS</div>
               <div className="dlf-credit-value">
-                {isLoadingCreditSummary ? "—" : dailyFeedbackTotalCredits}
+                {monthlyHistoryStatus === "ready" && !isLoadingCreditSummary ? dailyFeedbackTotalCredits : "—"}
               </div>
               <div className="dlf-credit-copy">
                 Earned credits minus lost credits
@@ -6348,7 +6464,43 @@ return (
         <div className="dlf-credit-formula">
           Total Credits = Credits Earned − Credits Lost
         </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreditHistory(true);
+              void loadDailyFeedbackCreditSummary();
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              border: "1px solid #86EFAC",
+              borderRadius: 9,
+              background: "#FFFFFF",
+              color: "#166534",
+              padding: "10px 14px",
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: "pointer",
+            }}
+          >
+            <span aria-hidden="true">◷</span>
+            View monthly credit history
+          </button>
+        </div>
       </section>
+
+      {showCreditHistory && (
+        <CreditHistoryModal
+          rows={monthlyCreditHistory}
+          status={monthlyHistoryStatus}
+          onClose={() => setShowCreditHistory(false)}
+          onRetry={() => void loadDailyFeedbackCreditSummary()}
+          viewportWidth={creditHistoryViewportWidth}
+        />
+      )}
 
 
       {/* =====================================================

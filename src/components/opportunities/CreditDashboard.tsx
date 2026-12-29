@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 import {
@@ -61,6 +61,21 @@ import {
   requireIdentity
 } from "../../services/identityService";
 import ParentActionOtpVerification from "../../components/ParentActionOtpVerification";
+import CreditHistoryModal from "./CreditHistoryModal";
+import { buildMonthlyTalentCreditHistory, getIndiaCreditRolloverDelay, getIndiaCreditSnapshotDate, type MonthlyTalentCreditRow } from "../../data/monthlyTalentCreditHistory";
+import { getMonthlyCreditHistorySnapshot, isMonthlyStudentIdentityAvailable } from "../../data/monthlyCreditHistoryRepository";
+
+function getMonotonicNow() {
+  try {
+    if (typeof performance !== "undefined" && typeof performance.now === "function") {
+      const value = performance.now();
+      if (Number.isFinite(value)) return value;
+    }
+  } catch {
+    // A partial performance polyfill must not disable monthly history.
+  }
+  return Date.now();
+}
 
 export default function CreditDashboard() {
 
@@ -260,6 +275,28 @@ const [dailyFeedbackTotalCredits,
   setDailyFeedbackTotalCredits] =
   useState(0);
 
+const [monthlyCreditHistory, setMonthlyCreditHistory] =
+  useState<MonthlyTalentCreditRow[]>([]);
+
+const [showCreditHistory, setShowCreditHistory] =
+  useState(false);
+
+const [monthlyHistoryStatus, setMonthlyHistoryStatus] =
+  useState<"loading" | "ready" | "error">("loading");
+
+// The database snapshot timestamp is the calendar authority. Do not compare
+// it to the device clock: a skewed device must never trigger a retry loop.
+const [monthlySnapshotAt, setMonthlySnapshotAt] =
+  useState<string | null>(null);
+
+// Monotonic request duration is subtracted from the snapshot-based rollover
+// delay. This prevents a slow RPC from restarting an already-aged countdown.
+const [monthlySnapshotRequestElapsedMs, setMonthlySnapshotRequestElapsedMs] =
+  useState(0);
+
+const monthlyHistoryRequestRef = useRef(0);
+const monthlyHistoryMonthRef = useRef("");
+
   const [walletBalance,
   setWalletBalance] =
   useState(0);
@@ -349,8 +386,87 @@ const remainingCredits = availableCredits;
 
   useEffect(() => {
   loadCredits();
+  void loadMonthlyCreditHistory();
   loadConsultationHistory();
+  return () => {
+    monthlyHistoryRequestRef.current += 1;
+  };
 }, []);
+
+// Schedule rollover from the last authoritative database snapshot. The
+// accounting date and deadline both honour the 00:01 IST cutoff. The delay
+// subtracts the monotonic request duration so a slow response cannot restart
+// a full countdown after its snapshot has already aged. Long checkpoints and
+// browser resume events still fetch a fresh database snapshot.
+useEffect(() => {
+  if (!monthlySnapshotAt || monthlyHistoryStatus !== "ready") return;
+
+  // Keep an explicit validity check here; the helper also validates the input.
+  const snapshotMs = Date.parse(monthlySnapshotAt);
+  if (!Number.isFinite(snapshotMs)) return;
+
+  const delay = getIndiaCreditRolloverDelay(
+    monthlySnapshotAt,
+    monthlySnapshotRequestElapsedMs,
+  );
+  if (delay === null) return;
+
+  let timer: number | undefined;
+  let cancelled = false;
+  timer = window.setTimeout(() => {
+    // Whether this was the rollover deadline or a long-timeout checkpoint,
+    // the database decides the current accounting date.
+    if (!cancelled) void loadMonthlyCreditHistory();
+  }, delay);
+
+  return () => {
+    cancelled = true;
+    if (timer !== undefined) window.clearTimeout(timer);
+  };
+}, [monthlySnapshotAt, monthlySnapshotRequestElapsedMs, monthlyHistoryStatus]);
+
+// Retry every failed snapshot, not only the first one. This covers a transient
+// failure during manual history refresh or month rollover as well as an initial
+// authentication/network failure. The timer polls identity but sends no request
+// until the student identity is available. Loading/ready state clears the timer.
+useEffect(() => {
+  if (monthlyHistoryStatus !== "error") return;
+
+  const retryTimer = window.setInterval(() => {
+    // getMasterStudentId() delegates to requireIdentity() and throws before
+    // identity restoration. Probe the nullable identity getter safely instead.
+    if (isMonthlyStudentIdentityAvailable(getCurrentStudent)) {
+      void loadMonthlyCreditHistory();
+    }
+  }, 60_000);
+
+  return () => window.clearInterval(retryTimer);
+}, [monthlyHistoryStatus, monthlySnapshotAt]);
+
+// Mobile browsers and background tabs can suspend JavaScript timers. On resume,
+// fetch a fresh database snapshot instead of trusting a timer that may have
+// fired late. A local guard coalesces visibilitychange/pageshow/focus events.
+useEffect(() => {
+  if (!monthlySnapshotAt || monthlyHistoryStatus !== "ready") return;
+
+  let resumeRefreshPending = false;
+  const refreshOnResume = () => {
+    if (document.visibilityState !== "visible" || resumeRefreshPending) return;
+    resumeRefreshPending = true;
+    void loadMonthlyCreditHistory().finally(() => {
+      resumeRefreshPending = false;
+    });
+  };
+
+  document.addEventListener("visibilitychange", refreshOnResume);
+  window.addEventListener("pageshow", refreshOnResume);
+  window.addEventListener("focus", refreshOnResume);
+  return () => {
+    document.removeEventListener("visibilitychange", refreshOnResume);
+    window.removeEventListener("pageshow", refreshOnResume);
+    window.removeEventListener("focus", refreshOnResume);
+  };
+}, [monthlySnapshotAt, monthlyHistoryStatus]);
 
 const student =
   getCurrentStudent();
@@ -382,6 +498,69 @@ async function loadConsultationHistory() {
     setConsultationHistory([]);
   } finally {
     setConsultationHistoryLoading(false);
+  }
+}
+
+async function loadMonthlyCreditHistory() {
+  const requestId = ++monthlyHistoryRequestRef.current;
+  setMonthlyHistoryStatus("loading");
+
+  // Identity may still be restoring on the first render. The nullable getter
+  // is guarded because localStorage access can also fail in restricted browsers.
+  // The error state activates the retry poll, which detects identity later.
+  if (!isMonthlyStudentIdentityAvailable(getCurrentStudent)) {
+    if (requestId === monthlyHistoryRequestRef.current) setMonthlyHistoryStatus("error");
+    return;
+  }
+
+  try {
+    const requestStartedAt = getMonotonicNow();
+    const snapshot = await getMonthlyCreditHistorySnapshot();
+    if (requestId !== monthlyHistoryRequestRef.current) return;
+
+    const snapshotDate = getIndiaCreditSnapshotDate(String(snapshot.snapshot_at));
+    if (!snapshotDate) throw new Error("Monthly credit snapshot has an invalid India accounting date.");
+    const snapshotMonthKey = snapshotDate.slice(0, 7);
+
+    // The database snapshot is authoritative. Do not recursively refetch when
+    // the local device date differs; that can loop forever on a skewed clock.
+    if (monthlyHistoryMonthRef.current !== snapshotMonthKey) {
+      monthlyHistoryMonthRef.current = snapshotMonthKey;
+      setMonthlyCreditHistory([]);
+      setDailyFeedbackEarnedCredits(0);
+      setDailyFeedbackLostCredits(0);
+      setDailyFeedbackTotalCredits(0);
+    }
+
+    // Preserve the legacy auth-user creation-date fallback if the profile
+    // timestamp is absent. This stable identity attribute is not a ledger read.
+    const studentCreatedAt = snapshot.student_created_at || await getStudentFeedbackCreditStartDate();
+    // The fallback is a second asynchronous read. A newer request may have
+    // started while it was pending, so re-check before publishing any result.
+    if (requestId !== monthlyHistoryRequestRef.current) return;
+
+    const monthlyRows = buildMonthlyTalentCreditHistory(
+      snapshot.lecture_logs ?? [],
+      snapshot.feedback_rows ?? [],
+      snapshot.loop2_rows ?? [],
+      studentCreatedAt,
+      snapshotDate,
+    );
+    setMonthlyCreditHistory(monthlyRows);
+    const current = monthlyRows.find((row) => row.monthKey === snapshotMonthKey);
+    setDailyFeedbackEarnedCredits(current?.earnedCredits ?? 0);
+    setDailyFeedbackLostCredits(current?.lostCredits ?? 0);
+    setDailyFeedbackTotalCredits(current?.netCredits ?? 0);
+    // Include any profile-date fallback read in the elapsed duration. If this
+    // makes the timer fire early, the next DB snapshot safely confirms the
+    // authoritative accounting month before the UI changes.
+    setMonthlySnapshotRequestElapsedMs(Math.max(0, getMonotonicNow() - requestStartedAt));
+    setMonthlySnapshotAt(String(snapshot.snapshot_at));
+    setMonthlyHistoryStatus("ready");
+  } catch (error) {
+    if (requestId !== monthlyHistoryRequestRef.current) return;
+    console.error("MONTHLY TALENT CREDIT HISTORY LOAD FAILED", error);
+    setMonthlyHistoryStatus("error");
   }
 }
 
@@ -531,18 +710,6 @@ const competition =
 
   setPortfolioCredits(
     portfolio
-  );
-
-  setDailyFeedbackEarnedCredits(
-    dailyFeedback.earnedCredits
-  );
-
-  setDailyFeedbackLostCredits(
-    dailyFeedback.lostCredits
-  );
-
-  setDailyFeedbackTotalCredits(
-    dailyFeedback.totalCredits
   );
 
   setTotalCredits(
@@ -1655,7 +1822,7 @@ async function executeConsultationBookingAfterParentVerification() {
             letterSpacing: 0.7
           }}
         >
-          DAILY FEEDBACK CREDITS
+          DAILY FEEDBACK CREDITS · THIS MONTH
         </div>
 
         <div
@@ -1667,7 +1834,7 @@ async function executeConsultationBookingAfterParentVerification() {
             lineHeight: 1
           }}
         >
-          {dailyFeedbackTotalCredits}
+          {monthlyHistoryStatus === "ready" ? dailyFeedbackTotalCredits : "—"}
         </div>
 
         <div
@@ -1679,12 +1846,48 @@ async function executeConsultationBookingAfterParentVerification() {
             lineHeight: 1.4
           }}
         >
-          +{dailyFeedbackEarnedCredits} earned · -{dailyFeedbackLostCredits} lost
+          {monthlyHistoryStatus === "ready"
+            ? `+${dailyFeedbackEarnedCredits} earned · ${dailyFeedbackLostCredits > 0 ? `-${dailyFeedbackLostCredits}` : "0"} lost`
+            : monthlyHistoryStatus === "error"
+              ? "Monthly credits unavailable"
+              : "Loading monthly credits…"}
         </div>
+
+        <button
+          type="button"
+          onClick={() => { setShowCreditHistory(true); void loadMonthlyCreditHistory(); }}
+          style={{
+            marginTop: isCompact ? 6 : 11,
+            padding: isMobile ? "6px 9px" : "7px 11px",
+            border: "1px solid #86EFAC",
+            borderRadius: 8,
+            background: "#FFFFFF",
+            color: "#166534",
+            fontSize: isMobile ? 10 : 11,
+            fontWeight: 800,
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+          }}
+        >
+          <span aria-hidden="true">◷</span>
+          View monthly history
+        </button>
       </div>
     </div>
   </div>
 </div>
+
+{showCreditHistory && (
+  <CreditHistoryModal
+    rows={monthlyCreditHistory}
+    status={monthlyHistoryStatus}
+    onClose={() => setShowCreditHistory(false)}
+    onRetry={() => void loadMonthlyCreditHistory()}
+    viewportWidth={viewportWidth}
+  />
+)}
 
    {/* ==========================================================
     CREDIT GUIDE + REWARDS
