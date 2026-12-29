@@ -1,7 +1,8 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { REFERRAL_CLASSES, REFERRAL_REASONS, type ReferralActorType, type ReferralRelationship } from "../types";
-import { submitSchoolReferral } from "../repository/SchoolReferralRepository";
+import { loadMySchoolReferralHistory, submitSchoolReferral } from "../repository/SchoolReferralRepository";
+import type { SchoolReferralHistoryCursor, SchoolReferralHistoryRow } from "../types";
 import "../styles/schoolReferrals.css";
 
 interface Props {
@@ -26,6 +27,14 @@ export default function ReferralFormModal(props: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [historyRows, setHistoryRows] = useState<SchoolReferralHistoryRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historyCursor, setHistoryCursor] = useState<SchoolReferralHistoryCursor | null>(null);
+  const [historyReload, setHistoryReload] = useState(0);
+  const historyRequestId = useRef(0);
+  const historyLoadingMoreRef = useRef(false);
   const submitLock = useRef(false);
   const busyRef = useRef(false);
   const dialogRef = useRef<HTMLElement | null>(null);
@@ -38,8 +47,49 @@ export default function ReferralFormModal(props: Props) {
     if (open) return;
     setRelationship(""); setStudentName(""); setCurrentClass(""); setCurrentSchool("");
     setFatherName(""); setFatherContact(""); setMotherName(""); setMotherContact("");
-    setReasons([]); setError(""); setSuccess(false);
+    historyRequestId.current += 1;
+    setHistoryLoading(false); setHistoryLoadingMore(false); historyLoadingMoreRef.current = false;
+    setReasons([]); setError(""); setSuccess(false); setHistoryRows([]); setHistoryCursor(null); setHistoryError("");
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const requestId = ++historyRequestId.current;
+    setHistoryLoading(true);
+    setHistoryLoadingMore(false); historyLoadingMoreRef.current = false;
+    setHistoryError("");
+    setHistoryCursor(null);
+    void loadMySchoolReferralHistory(actorType, null).then(page => {
+      if (cancelled) return;
+      setHistoryRows(page.rows);
+      setHistoryCursor(page.nextCursor);
+    }).catch(e => {
+      if (cancelled) return;
+      setHistoryError(e instanceof Error ? e.message : "Unable to load referral history.");
+    }).finally(() => {
+      if (!cancelled) setHistoryLoading(false);
+    });
+    return () => { cancelled = true; if (historyRequestId.current === requestId) historyRequestId.current += 1; };
+  }, [open, actorType, historyReload]);
+
+  const loadMoreHistory = async () => {
+    if (!historyCursor || historyLoadingMoreRef.current) return;
+    const requestId = historyRequestId.current;
+    historyLoadingMoreRef.current = true;
+    setHistoryLoadingMore(true);
+    setHistoryError("");
+    try {
+      const page = await loadMySchoolReferralHistory(actorType, historyCursor);
+      if (requestId !== historyRequestId.current) return;
+      setHistoryRows(old => [...old, ...page.rows]);
+      setHistoryCursor(page.nextCursor);
+    } catch (e) {
+      if (requestId === historyRequestId.current) setHistoryError(e instanceof Error ? e.message : "Unable to load more referral history.");
+    } finally {
+      if (requestId === historyRequestId.current) { historyLoadingMoreRef.current = false; setHistoryLoadingMore(false); }
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -104,6 +154,7 @@ export default function ReferralFormModal(props: Props) {
     try {
       await submitSchoolReferral(payload);
       setSuccess(true);
+      setHistoryReload(value => value + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to submit this reference. Please try again.");
     } finally {
@@ -139,6 +190,42 @@ export default function ReferralFormModal(props: Props) {
         </div>
         <footer className="tp-referral-footer"><span>Submitted securely to {schoolName || "the school"}</span><div className="tp-referral-footer-actions"><button type="button" className="tp-referral-secondary" onClick={handleClose} disabled={busy}>Close</button><button type="submit" className="tp-referral-primary" disabled={busy}>{busy ? "Submitting…" : "Submit Reference"}</button></div></footer>
       </form>}
+      <section className="tp-referral-history" aria-labelledby="tp-referral-history-title">
+        <div className="tp-referral-history-heading">
+          <div>
+            <span className="tp-referral-eyebrow">YOUR REFERRALS</span>
+            <h3 id="tp-referral-history-title">Referral History</h3>
+            <p>References you have submitted to {schoolName || "your school"}.</p>
+          </div>
+          <span className="tp-referral-history-count">{historyRows.length}{historyCursor ? "+" : ""} shown</span>
+        </div>
+        {historyLoading && historyRows.length === 0 ? <p className="tp-referral-history-state">Loading your referral history…</p>
+          : historyError && historyRows.length === 0 ? <p className="tp-referral-history-error" role="alert">{historyError}</p>
+          : historyRows.length === 0 ? <p className="tp-referral-history-state">You have not submitted any referrals yet.</p>
+          : <div className="tp-referral-history-table-wrap" role="region" aria-label="Your referral history" tabIndex={0}>
+              <table className="tp-referral-history-table">
+                <thead><tr>
+                  <th>Referred Student</th><th>Relationship</th><th>Class</th><th>Current School</th>
+                  <th>Father's Name</th><th>Father's Contact</th><th>Mother's Name</th>
+                  <th>Mother's Contact</th><th>Reason for Referral</th><th>Submitted On</th>
+                </tr></thead>
+                <tbody>{historyRows.map(row => <tr key={row.referral_uuid}>
+                  <td data-label="Referred Student">{row.referred_student_name}</td>
+                  <td data-label="Relationship">{row.relationship === "family" ? "Family" : "Friend"}</td>
+                  <td data-label="Class">{row.current_class}</td>
+                  <td data-label="Current School">{row.current_school}</td>
+                  <td data-label="Father's Name">{row.father_name}</td>
+                  <td data-label="Father's Contact">{row.father_contact}</td>
+                  <td data-label="Mother's Name">{row.mother_name}</td>
+                  <td data-label="Mother's Contact">{row.mother_contact}</td>
+                  <td data-label="Reason for Referral">{(row.reasons ?? []).join(", ")}</td>
+                  <td data-label="Submitted On">{Number.isFinite(Date.parse(row.created_at)) ? new Date(row.created_at).toLocaleString() : row.created_at}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>}
+        {historyError && historyRows.length > 0 && <p className="tp-referral-history-error" role="alert">{historyError}</p>}
+        {historyCursor && <div className="tp-referral-history-more"><button type="button" className="tp-referral-secondary" onClick={() => void loadMoreHistory()} disabled={historyLoadingMore}>{historyLoadingMore ? "Loading…" : "Load more history"}</button></div>}
+      </section>
     </section>
   </div>, document.body);
 }

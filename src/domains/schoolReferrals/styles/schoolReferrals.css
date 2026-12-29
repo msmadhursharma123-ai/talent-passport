@@ -141,3 +141,118 @@
     margin:0;
   }
 }
+
+
+/* V38: private referral history panel, matching the existing portal theme. */
+.tp-referral-history{
+  margin:0 26px 24px;
+  padding:18px;
+  border:1px solid #fed7aa;
+  border-radius:16px;
+  background:linear-gradient(135deg,#fffaf5 0%,#fff 65%);
+  box-shadow:0 5px 18px rgba(194,65,12,.045);
+  min-width:0;
+}
+.tp-referral-teacher .tp-referral-history{
+  border-color:#bfdbfe;
+  background:linear-gradient(135deg,#f5f9ff 0%,#fff 65%);
+  box-shadow:0 5px 18px rgba(30,64,175,.045);
+}
+.tp-referral-history-heading{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:13px;
+}
+.tp-referral-history-heading h3{
+  margin:4px 0 3px;
+  color:#172033;
+  font-size:18px;
+  line-height:1.25;
+  font-weight:850;
+}
+.tp-referral-history-heading p{
+  margin:0;
+  color:#64748b;
+  font-size:12px;
+  line-height:1.5;
+}
+.tp-referral-history-count{
+  flex:0 0 auto;
+  padding:6px 10px;
+  border:1px solid #fed7aa;
+  border-radius:999px;
+  background:#fff7ed;
+  color:#9a3412;
+  font-size:11px;
+  font-weight:800;
+}
+.tp-referral-teacher .tp-referral-history-count{
+  border-color:#bfdbfe;
+  background:#eff6ff;
+  color:#1d4ed8;
+}
+.tp-referral-history-table-wrap{
+  width:100%;
+  max-height:380px;
+  overflow:auto;
+  border:1px solid #e5eaf0;
+  border-radius:11px;
+  background:#fff;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+.tp-referral-history-table{
+  width:100%;
+  min-width:1120px;
+  border-collapse:separate;
+  border-spacing:0;
+  font-size:12px;
+}
+.tp-referral-history-table th{
+  position:sticky;
+  top:0;
+  z-index:1;
+  padding:11px 12px;
+  border-bottom:1px solid #e2e8f0;
+  background:#fff7ed;
+  color:#9a3412;
+  text-align:left;
+  white-space:nowrap;
+  font-size:10px;
+  font-weight:850;
+}
+.tp-referral-teacher .tp-referral-history-table th{
+  background:#eff6ff;
+  color:#1e40af;
+}
+.tp-referral-history-table td{
+  max-width:280px;
+  padding:11px 12px;
+  border-bottom:1px solid #edf0f4;
+  color:#475569;
+  vertical-align:top;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.tp-referral-history-table tbody tr:last-child td{border-bottom:0}
+.tp-referral-history-table tbody tr:hover td{background:#fffaf5}
+.tp-referral-teacher .tp-referral-history-table tbody tr:hover td{background:#f5f9ff}
+.tp-referral-history-state,.tp-referral-history-error{
+  margin:0;
+  padding:14px;
+  border-radius:10px;
+  background:#fff;
+  color:#64748b;
+  font-size:12px;
+  line-height:1.5;
+}
+.tp-referral-history-error{background:#fef2f2;color:#b91c1c}
+.tp-referral-history-more{display:flex;justify-content:center;margin-top:12px}
+.tp-referral-history-more button{min-height:36px}
+@media(max-width:600px){
+  .tp-referral-history{margin:0 17px 18px;padding:13px;border-radius:13px}
+  .tp-referral-history-heading h3{font-size:16px}
+  .tp-referral-history-table-wrap{max-height:320px}
+}

@@ -1,7 +1,37 @@
 import { getSupabaseClient } from "../../../supabaseClient";
-import type { SchoolReferralInput, SchoolReferralRow } from "../types";
+import type { SchoolReferralInput, SchoolReferralRow, SchoolReferralHistoryPage, SchoolReferralHistoryCursor, SchoolReferralHistoryRow } from "../types";
 
 const TABLE = "school_referral_requests";
+
+/**
+ * The application Supabase client is intentionally created without a generated
+ * Database schema generic. Its RPC overload therefore cannot reliably describe
+ * this project's migration-managed referral functions. Keep the compatibility
+ * cast local to this repository boundary; do not cast the shared Supabase client
+ * or weaken typing elsewhere in the application. SQL signatures and each RPC
+ * response are validated by the corresponding repository method below.
+ */
+type ReferralRpcResult<T = any> = { data: T; error: unknown };
+type ReferralRpcInvoker = (
+  functionName: string,
+  args: Record<string, unknown>,
+) => Promise<ReferralRpcResult>;
+
+function callReferralRpc<T = any>(
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  functionName: string,
+  args: Record<string, unknown>,
+): Promise<ReferralRpcResult<T>> {
+  // Keep the SupabaseClient as the receiver. SupabaseClient.rpc reads
+  // this.rest internally; extracting the method and invoking it unbound causes
+  // a runtime "Cannot read properties of undefined (reading 'rest')" error.
+  const invoke = supabase.rpc as unknown as (
+    this: typeof supabase,
+    functionName: string,
+    args: Record<string, unknown>,
+  ) => Promise<ReferralRpcResult<T>>;
+  return invoke.call(supabase, functionName, args) as Promise<ReferralRpcResult<T>>;
+}
 
 export async function submitSchoolReferral(input: SchoolReferralInput): Promise<void> {
   const supabase = getSupabaseClient();
@@ -10,7 +40,7 @@ export async function submitSchoolReferral(input: SchoolReferralInput): Promise<
   // Actor identity, school identity, actor name/class and submission identity
   // are derived and verified by the V29 SECURITY DEFINER RPC from auth.uid().
   // The browser never supplies a trusted submission key or authoritative actor snapshot.
-  const { data, error } = await supabase.rpc("submit_school_referral_v29", {
+  const { data, error } = await callReferralRpc(supabase, "submit_school_referral_v29", {
     p_payload: {
       referrerType: input.referrerType,
       relationship: input.relationship,
@@ -108,6 +138,43 @@ export async function loadSchoolReferralRequests(
 }
 
 
+
+
+/**
+ * Returns only referrals created by the authenticated actor. The server resolves
+ * actor UUID and school UUID from auth.uid(); neither is accepted from the client.
+ * Fetch one sentinel row to determine whether another bounded page is available.
+ */
+export async function loadMySchoolReferralHistory(
+  actorType: "student" | "teacher",
+  cursor: SchoolReferralHistoryCursor | null = null,
+): Promise<SchoolReferralHistoryPage> {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("The school database is not configured.");
+
+  const { data, error } = await callReferralRpc(supabase, "list_my_school_referrals_v39", {
+    p_actor_type: actorType,
+    p_limit: 26,
+    p_before_created_at: cursor?.createdAt ?? null,
+    p_before_referral_uuid: cursor?.referralUuid ?? null,
+  });
+  if (error) throw error;
+  if (data != null && !Array.isArray(data)) {
+    throw new Error("The referral history service returned an invalid response.");
+  }
+
+  const fetched = (data ?? []) as SchoolReferralHistoryRow[];
+  const hasMore = fetched.length > 25;
+  const rows = fetched.slice(0, 25);
+  const last = rows[rows.length - 1];
+  return {
+    rows,
+    nextCursor: hasMore && last
+      ? { createdAt: last.created_at, referralUuid: last.referral_uuid }
+      : null,
+  };
+}
+
 export async function recordDailySchoolReferralActiveTime(input: {
   actorType: "student" | "teacher";
   localDate: string;
@@ -116,7 +183,7 @@ export async function recordDailySchoolReferralActiveTime(input: {
 }): Promise<number> {
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error("The school database is not configured.");
-  const { data, error } = await supabase.rpc("record_school_referral_active_time_v31", {
+  const { data, error } = await callReferralRpc(supabase, "record_school_referral_active_time_v31", {
     p_actor_type: input.actorType,
     p_local_date: input.localDate,
     p_session_token: input.sessionToken,
@@ -149,7 +216,7 @@ export async function claimDailySchoolReferralPrompt(input: {
 }): Promise<DailySchoolReferralLease> {
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error("The school database is not configured.");
-  const { data, error } = await supabase.rpc("claim_school_referral_prompt_v29", {
+  const { data, error } = await callReferralRpc(supabase, "claim_school_referral_prompt_v29", {
     p_actor_type: input.actorType,
     p_local_date: input.localDate,
     p_create_if_missing: input.createIfMissing ?? false,
@@ -195,7 +262,7 @@ export async function acknowledgeDailySchoolReferralPromptRendered(input: {
 }): Promise<boolean> {
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error("The school database is not configured.");
-  const { data, error } = await supabase.rpc("ack_school_referral_prompt_rendered_v29", {
+  const { data, error } = await callReferralRpc(supabase, "ack_school_referral_prompt_rendered_v29", {
     p_actor_type: input.actorType,
     p_local_date: input.localDate,
     p_lease_token: input.leaseToken,
@@ -214,7 +281,7 @@ export async function renewDailySchoolReferralPromptLease(input: {
 }): Promise<boolean> {
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error("The school database is not configured.");
-  const { data, error } = await supabase.rpc("renew_school_referral_prompt_v29", {
+  const { data, error } = await callReferralRpc(supabase, "renew_school_referral_prompt_v29", {
     p_actor_type: input.actorType,
     p_local_date: input.localDate,
     p_lease_token: input.leaseToken,
@@ -235,7 +302,7 @@ export async function respondDailySchoolReferralPrompt(input: {
 }): Promise<boolean> {
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error("The school database is not configured.");
-  const { data, error } = await supabase.rpc("respond_school_referral_prompt_v29", {
+  const { data, error } = await callReferralRpc(supabase, "respond_school_referral_prompt_v29", {
     p_actor_type: input.actorType,
     p_local_date: input.localDate,
     p_lease_token: input.leaseToken,

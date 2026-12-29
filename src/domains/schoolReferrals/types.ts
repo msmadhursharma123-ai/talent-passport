@@ -47,3 +47,29 @@ export const REFERRAL_REASONS = [
   "Overall personality and skill development",
   "Other school facilities and opportunities",
 ];
+
+
+/** A referral submitted by the currently authenticated student or teacher. */
+export interface SchoolReferralHistoryRow {
+  referral_uuid: string;
+  relationship: ReferralRelationship;
+  referred_student_name: string;
+  current_class: string;
+  current_school: string;
+  father_name: string;
+  father_contact: string;
+  mother_name: string;
+  mother_contact: string;
+  reasons: string[];
+  created_at: string;
+}
+
+export interface SchoolReferralHistoryCursor {
+  createdAt: string;
+  referralUuid: string;
+}
+
+export interface SchoolReferralHistoryPage {
+  rows: SchoolReferralHistoryRow[];
+  nextCursor: SchoolReferralHistoryCursor | null;
+}
