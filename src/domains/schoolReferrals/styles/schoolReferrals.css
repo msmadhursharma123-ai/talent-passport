@@ -1,5 +1,5 @@
 /* Isolated styles for the School Referral feature. */
-.tp-referral-fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:8500;border:1px solid rgba(255,255,255,.8);border-radius:999px;padding:10px 17px;min-width:70px;background:#fff;color:#1e3a5f;font-family:inherit;font-size:13px;font-weight:800;line-height:1.1;letter-spacing:.15px;box-shadow:0 5px 18px rgba(15,23,42,.14);cursor:pointer;text-transform:lowercase;transition:transform .18s ease,box-shadow .18s ease}.tp-referral-fab:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.2)}.tp-referral-fab-student{color:#ea580c;border-color:#fed7aa}.tp-referral-fab-teacher{color:#143b73;border-color:#bfdbfe}
+.tp-referral-fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:8500;border:1px solid rgba(255,255,255,.8);border-radius:999px;padding:10px 17px;min-width:70px;background:#fff;color:#1e3a5f;font-family:inherit;font-size:13px;font-weight:800;line-height:1.1;letter-spacing:.15px;box-shadow:0 5px 18px rgba(15,23,42,.14);cursor:pointer;text-transform:none;transition:transform .18s ease,box-shadow .18s ease}.tp-referral-fab:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.2)}.tp-referral-fab-student{color:#ea580c;border-color:#fed7aa}.tp-referral-fab-teacher{color:#143b73;border-color:#bfdbfe}
 .tp-referral-backdrop,.tp-referral-prompt-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(15,23,42,.52);backdrop-filter:blur(4px)}.tp-referral-dialog,.tp-referral-prompt{width:min(760px,100%);max-height:min(92vh,900px);overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:22px;box-shadow:0 24px 80px rgba(15,23,42,.28);color:#172033}.tp-referral-student .tp-referral-dialog{border-top:5px solid #f97316}.tp-referral-teacher .tp-referral-dialog{border-top:5px solid #2563eb}.tp-referral-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:23px 26px 18px;border-bottom:1px solid #edf0f4;background:linear-gradient(135deg,#fff,#f8fafc)}.tp-referral-header h2{margin:6px 0 5px;font-size:clamp(20px,2.2vw,27px);line-height:1.2;color:#101b33}.tp-referral-header p{margin:0;color:#64748b;font-size:13px;line-height:1.55}.tp-referral-eyebrow{font-size:10px;font-weight:900;letter-spacing:1.7px;color:#ea580c}.tp-referral-teacher .tp-referral-eyebrow{color:#2563eb}.tp-referral-close{flex:0 0 auto;width:36px;height:36px;border:1px solid #e2e8f0;border-radius:50%;background:#fff;color:#475569;font-size:25px;line-height:1;cursor:pointer}.tp-referral-body{padding:20px 26px 24px}.tp-referral-fieldset{min-width:0;margin:0 0 20px;padding:0;border:0}.tp-referral-fieldset legend{margin-bottom:11px;color:#172033;font-size:13px;font-weight:850}.tp-referral-fieldset legend span{font-weight:500;color:#64748b}.tp-referral-choice-row{display:flex;gap:10px;flex-wrap:wrap}.tp-referral-choice-row label{display:flex;align-items:center;gap:9px;min-height:43px;padding:9px 14px;border:1px solid #dbe3ed;border-radius:11px;background:#f8fafc;color:#334155;font-size:13px;font-weight:700;cursor:pointer}.tp-referral-choice-row label.selected{border-color:#fb923c;background:#fff7ed;color:#9a3412}.tp-referral-choice-row input,.tp-referral-reasons input{accent-color:#f97316}.tp-referral-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin-bottom:22px}.tp-referral-grid label,.tp-referral-admin-toolbar label,.tp-referral-date-range label{display:flex;flex-direction:column;gap:6px;min-width:0;color:#334155;font-size:12px;font-weight:750}.tp-referral-grid label.wide{grid-column:1/-1}.tp-referral-grid input,.tp-referral-grid select,.tp-referral-admin-toolbar input,.tp-referral-admin-toolbar select,.tp-referral-date-range input{width:100%;height:42px;box-sizing:border-box;padding:0 12px;border:1px solid #d7dee8;border-radius:10px;background:#fff;color:#172033;font-family:inherit;font-size:13px;font-weight:500;outline:none}.tp-referral-grid input:focus,.tp-referral-grid select:focus,.tp-referral-admin-toolbar input:focus,.tp-referral-admin-toolbar select:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.12)}.tp-referral-reasons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tp-referral-reasons label{display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border:1px solid #e5eaf0;border-radius:10px;background:#fbfcfe;color:#475569;font-size:12px;line-height:1.45;cursor:pointer}.tp-referral-reasons input{margin:2px 0 0;flex:0 0 auto}.tp-referral-error{margin:0;padding:10px 12px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px;font-weight:650}.tp-referral-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 26px calc(15px + env(safe-area-inset-bottom));border-top:1px solid #edf0f4;background:#fafbfc}.tp-referral-footer span{color:#64748b;font-size:11px}.tp-referral-primary,.tp-referral-secondary{min-height:42px;padding:0 18px;border:0;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer}.tp-referral-primary{background:#f97316;color:#fff;box-shadow:0 5px 12px rgba(249,115,22,.2)}.tp-referral-teacher .tp-referral-primary{background:#1d4ed8;box-shadow:0 5px 12px rgba(29,78,216,.18)}.tp-referral-primary:disabled{opacity:.65;cursor:wait}.tp-referral-secondary{background:#eef2f7;color:#334155}.tp-referral-success{text-align:center;padding:45px 24px}.tp-referral-success-mark{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 14px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:28px;font-weight:900}.tp-referral-success h3{margin:0 0 8px;font-size:22px}.tp-referral-success p{margin:0 auto 22px;max-width:440px;color:#64748b;font-size:13px;line-height:1.6}
 .tp-referral-prompt{position:relative;max-width:520px;padding:30px 30px 26px;border-top:5px solid #f97316}.tp-referral-prompt .tp-referral-close{position:absolute;right:16px;top:16px}.tp-referral-prompt h2{margin:13px 25px 10px 0;color:#111c34;font-size:clamp(20px,3vw,26px);line-height:1.35}.tp-referral-prompt h2 strong{color:#ea580c}.tp-referral-prompt p{margin:0;color:#64748b;font-size:13px;line-height:1.6}.tp-referral-prompt-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .tp-referral-admin-page{padding:clamp(16px,2.4vw,30px);min-width:0;color:#172033}.tp-referral-admin-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:20px}.tp-referral-admin-heading h1{margin:6px 0;color:#143b73;font-size:clamp(24px,2.5vw,32px);font-weight:850;letter-spacing:-.6px}.tp-referral-admin-heading p{margin:0;color:#64748b;font-size:13px}.tp-referral-admin-count{display:flex;flex-direction:column;align-items:flex-end;gap:2px;padding:12px 17px;border:1px solid #dbeafe;border-radius:14px;background:#eff6ff;color:#1d4ed8}.tp-referral-admin-count strong{font-size:24px}.tp-referral-admin-count span{font-size:10px;font-weight:750}.tp-referral-admin-panel{padding:18px;border:1px solid #e2e8f0;border-radius:18px;background:#fff;box-shadow:0 5px 18px rgba(15,23,42,.045)}.tp-referral-admin-toolbar{display:grid;grid-template-columns:minmax(200px,1.5fr) repeat(3,minmax(140px,1fr));gap:12px;margin-bottom:14px}.tp-referral-admin-toolbar label{font-size:11px}.tp-referral-date-range{display:flex;gap:12px;margin:0 0 15px}.tp-referral-date-range label{width:180px}.tp-referral-table-wrap{width:100%;overflow:auto;border:1px solid #e6ebf1;border-radius:12px}.tp-referral-table{width:100%;min-width:1250px;border-collapse:separate;border-spacing:0;font-size:12px}.tp-referral-table th{position:sticky;top:0;padding:13px 12px;background:#f1f5f9;color:#334155;text-align:left;font-size:10px;font-weight:850;letter-spacing:.3px;white-space:nowrap}.tp-referral-table td{padding:13px 12px;border-top:1px solid #edf0f4;color:#475569;vertical-align:top;line-height:1.45}.tp-referral-table td strong{color:#172033}.tp-referral-table td small{display:block;margin-top:3px;color:#64748b;font-size:10px}.tp-referral-type{display:inline-block;padding:4px 8px;border-radius:999px;font-size:10px;font-weight:800}.tp-referral-type-student{background:#fff7ed;color:#c2410c}.tp-referral-type-teacher{background:#eff6ff;color:#1d4ed8}.tp-referral-empty{display:grid;place-items:center;min-height:150px;color:#64748b;font-size:13px}.tp-referral-admin-page .tp-referral-error{margin:10px 0}
@@ -74,3 +74,70 @@
 
 /* V31: keep modal and portal surfaces within the viewport at every breakpoint. */
 .tp-referral-dialog,.tp-referral-prompt,.tp-referral-admin-modal{box-sizing:border-box;max-width:100%;}
+
+
+/* V33 targeted visual refinement: portal-themed referral choices and form heading.
+   Presentation only; no referral state, validation, RPC or timing behaviour changes. */
+.tp-referral-dialog .tp-referral-header > div:first-child{
+  flex:1 1 auto;min-width:0;padding:15px 18px 14px;border:1px solid #fed7aa;border-radius:15px;
+  background:linear-gradient(135deg,#fff7ed 0%,#fff 72%);box-shadow:0 5px 16px rgba(194,65,12,.07);
+}
+.tp-referral-teacher .tp-referral-dialog .tp-referral-header > div:first-child{
+  border-color:#bfdbfe;background:linear-gradient(135deg,#eff6ff 0%,#fff 72%);box-shadow:0 5px 16px rgba(30,64,175,.07);
+}
+.tp-referral-choice-row label{border-color:#fed7aa;background:linear-gradient(135deg,#fff7ed 0%,#fff 100%);transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.tp-referral-choice-row label:hover{border-color:#fb923c;background:#ffedd5;box-shadow:0 3px 10px rgba(194,65,12,.08)}
+.tp-referral-choice-row label.selected{border-color:#fb923c;background:linear-gradient(135deg,#ffedd5 0%,#fff7ed 100%);box-shadow:inset 0 0 0 1px rgba(234,88,12,.08)}
+.tp-referral-reasons label{border-color:#fed7aa;background:linear-gradient(135deg,#fffaf5 0%,#fff 100%);transition:background .16s ease,border-color .16s ease,box-shadow .16s ease}
+.tp-referral-reasons label:hover{border-color:#fdba74;background:#fff7ed}
+.tp-referral-reasons label.selected{border-color:#fb923c;background:linear-gradient(135deg,#ffedd5 0%,#fff7ed 100%);box-shadow:inset 0 0 0 1px rgba(234,88,12,.07)}
+.tp-referral-teacher .tp-referral-choice-row label{border-color:#bfdbfe;background:linear-gradient(135deg,#eff6ff 0%,#fff 100%)}
+.tp-referral-teacher .tp-referral-choice-row label:hover{border-color:#60a5fa;background:#dbeafe;box-shadow:0 3px 10px rgba(30,64,175,.08)}
+.tp-referral-teacher .tp-referral-choice-row label.selected{border-color:#60a5fa;background:linear-gradient(135deg,#dbeafe 0%,#eff6ff 100%);box-shadow:inset 0 0 0 1px rgba(37,99,235,.08)}
+.tp-referral-teacher .tp-referral-reasons label{border-color:#bfdbfe;background:linear-gradient(135deg,#f5f9ff 0%,#fff 100%)}
+.tp-referral-teacher .tp-referral-reasons label:hover{border-color:#93c5fd;background:#eff6ff}
+.tp-referral-teacher .tp-referral-reasons label.selected{border-color:#60a5fa;background:linear-gradient(135deg,#dbeafe 0%,#eff6ff 100%);box-shadow:inset 0 0 0 1px rgba(37,99,235,.07)}
+@media(max-width:600px){.tp-referral-dialog .tp-referral-header > div:first-child{padding:12px 13px;border-radius:13px}}
+
+
+/* V34 mobile-only layout refinement.
+   Tablet and desktop layouts intentionally remain unchanged. */
+@media (max-width:600px){
+  .tp-referral-header{
+    position:relative;
+    gap:0;
+  }
+  .tp-referral-header > div:first-child{
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+    padding-right:48px;
+  }
+  .tp-referral-header .tp-referral-close{
+    position:absolute;
+    top:18px;
+    right:17px;
+    z-index:2;
+  }
+  .tp-referral-choice-row{
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:stretch;
+    gap:8px;
+    width:100%;
+  }
+  .tp-referral-choice-row label{
+    flex:1 1 0;
+    min-width:0;
+    box-sizing:border-box;
+    justify-content:flex-start;
+    gap:6px;
+    padding:8px 9px;
+    font-size:clamp(10px,2.7vw,12px);
+    line-height:1.25;
+  }
+  .tp-referral-choice-row input{
+    flex:0 0 auto;
+    margin:0;
+  }
+}
