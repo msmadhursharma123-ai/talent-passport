@@ -30,6 +30,7 @@ import SchoolAnalyticsLoadingPopup from "../components/SchoolAnalyticsLoadingPop
 import TrackRecordModal from "../../trackRecord/TrackRecordModal";
 import NewEnrollmentApplicationPopup from "../../admissionIntelligence/pages/NewEnrollmentApplicationPopup";
 import SchoolInsightsPage from "../../portalInsights/components/SchoolInsightsPage";
+import SchoolReferralRequestsModal from "../../schoolReferrals/components/SchoolReferralRequestsModal";
 
 type RangeValue = "30" | "60" | "90" | "custom";
 type SortKey =
@@ -68,6 +69,7 @@ export default function SchoolOverviewPage({ onLogout, active = true }: { onLogo
   const [showStudentAccessManager, setShowStudentAccessManager] = useState(false);
   const [showTrackRecord, setShowTrackRecord] = useState(false);
   const [showNewEnrollmentApplication, setShowNewEnrollmentApplication] = useState(false);
+  const [showSchoolReferralRequests, setShowSchoolReferralRequests] = useState(false);
   const [data, setData] = useState<SchoolIntelligenceSnapshot | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1013,6 +1015,23 @@ export default function SchoolOverviewPage({ onLogout, active = true }: { onLogo
               </button>
               <button
                 type="button"
+                onClick={() => setShowSchoolReferralRequests(true)}
+                style={{
+                  border: "1px solid #C7D2FE",
+                  borderRadius: 12,
+                  background: "linear-gradient(135deg,#EEF2FF,#FFFFFF)",
+                  color: "#143B73",
+                  padding: "10px 14px",
+                  fontSize: 11,
+                  fontWeight: 900,
+                  cursor: "pointer",
+                  boxShadow: "0 6px 16px rgba(20,59,115,.08)",
+                }}
+              >
+                References Request
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowNewEnrollmentApplication(true)}
                 style={{
                   border: "1px solid #C7D2FE",
@@ -1515,6 +1534,10 @@ export default function SchoolOverviewPage({ onLogout, active = true }: { onLogo
 
       {showNewEnrollmentApplication && (
         <NewEnrollmentApplicationPopup onClose={() => setShowNewEnrollmentApplication(false)} onLogout={onLogout} schoolName={data?.schoolName ?? ""} />
+      )}
+
+      {showSchoolReferralRequests && (
+        <SchoolReferralRequestsModal onClose={() => setShowSchoolReferralRequests(false)} />
       )}
     </main>
   );

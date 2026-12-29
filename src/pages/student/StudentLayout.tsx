@@ -2,6 +2,7 @@ import React from "react";
 import SchoolPostFeed from "../../domains/schoolIntelligence/components/SchoolPostFeed";
 import { AcademicYearProvider } from "../../domains/academicYear/context/AcademicYearContext";
 import PortalManual from "../../components/portalManual/PortalManual";
+import PortalReferralWidget from "../../domains/schoolReferrals/components/PortalReferralWidget";
 
 export type StudentTab =
   | "dna-radar"
@@ -94,6 +95,7 @@ export default function StudentLayout({
       </div>
     </div>
       <PortalManual role="student" />
+      <PortalReferralWidget portal="student" />
     </AcademicYearProvider>
   );
 }
