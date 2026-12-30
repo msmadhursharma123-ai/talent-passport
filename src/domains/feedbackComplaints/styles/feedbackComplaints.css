@@ -1,0 +1,283 @@
+/* V41 presentation refinement. All selectors are feature-scoped to avoid portal regressions. */
+.fc-tag{
+  position:fixed;
+  right:18px;
+  bottom:calc(126px + env(safe-area-inset-bottom));
+  z-index:8500;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:36px;
+  max-width:calc(100vw - 28px);
+  padding:10px 17px;
+  border:1px solid #fed7aa;
+  border-radius:999px;
+  background:#fff;
+  color:#c2410c;
+  font-family:inherit;
+  font-size:13px;
+  font-weight:800;
+  line-height:1.1;
+  letter-spacing:.15px;
+  box-shadow:0 5px 18px rgba(15,23,42,.14);
+  cursor:pointer;
+  text-transform:none;
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.fc-tag:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.2)}
+.fc-tag:focus-visible{outline:3px solid rgba(249,115,22,.32);outline-offset:3px}
+.fc-tag.fc-teacher{border-color:#bfdbfe;color:#1d4ed8}
+.fc-tag.fc-teacher:focus-visible{outline-color:rgba(37,99,235,.32)}
+.fc-tag.fc-school{border-color:#cbd5e1;color:#1e3a5f;bottom:calc(62px + env(safe-area-inset-bottom))}
+.fc-count{padding:3px 8px;border-radius:99px;background:#fff7ed;color:#c2410c;font-size:10px;white-space:nowrap}
+.fc-teacher .fc-count{background:#eff6ff;color:#1d4ed8}
+.fc-school .fc-count{background:#f1f5f9;color:#1e3a5f}
+
+.fc-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);display:grid;place-items:center;padding:18px;box-sizing:border-box}
+.fc-modal{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:min(760px,100%);max-height:min(92vh,900px);max-height:min(92dvh,900px);overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:22px;box-shadow:0 24px 80px rgba(15,23,42,.28);color:#172033;overscroll-behavior:contain}
+.fc-modal.fc-student{border-top:5px solid #f97316;--fc-accent:#ea580c;--fc-soft:#fff7ed;--fc-border:#fed7aa;--fc-ink:#9a3412}
+.fc-modal.fc-teacher{border-top:5px solid #2563eb;--fc-accent:#1d4ed8;--fc-soft:#eff6ff;--fc-border:#bfdbfe;--fc-ink:#1e40af}
+.fc-modal.fc-school{border-top:5px solid #0f766e;--fc-accent:#0f766e;--fc-soft:#f0fdfa;--fc-border:#99f6e4;--fc-ink:#115e59}
+.fc-x{position:absolute;right:18px;top:18px;z-index:3;display:grid;place-items:center;width:36px;height:36px;border:1px solid #e2e8f0;border-radius:50%;background:#fff;color:#475569;font-size:25px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.06)}
+.fc-heading{padding:22px 24px 16px;border-bottom:1px solid #edf0f4;background:linear-gradient(135deg,#fff,#f8fafc)}
+.fc-heading-card{box-sizing:border-box;max-width:100%;padding:15px 54px 14px 18px;border:1px solid var(--fc-border);border-radius:15px;background:linear-gradient(135deg,var(--fc-soft) 0%,#fff 78%);box-shadow:0 5px 16px rgba(15,23,42,.055)}
+.fc-eyebrow{display:block;font-size:10px;letter-spacing:1.7px;font-weight:900;color:var(--fc-accent)}
+.fc-heading h2{font-size:clamp(21px,2.2vw,27px);line-height:1.2;margin:7px 0 6px;color:#101b33;font-weight:850;letter-spacing:-.45px}
+.fc-heading p{color:#64748b;margin:0;line-height:1.55;font-size:13px}
+.fc-form-card,.fc-filter-card{margin:18px 24px 0;padding:18px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 5px 18px rgba(15,23,42,.045)}
+.fc-card-heading{margin-bottom:16px;padding:13px 15px;border:1px solid var(--fc-border);border-radius:13px;background:linear-gradient(135deg,var(--fc-soft),#fff 82%)}
+.fc-card-kicker{display:block;margin-bottom:5px;color:var(--fc-accent);font-size:9px;font-weight:900;letter-spacing:1.35px}
+.fc-card-heading h3{margin:0;color:#14213a;font-size:18px;line-height:1.25;font-weight:850;letter-spacing:-.25px}
+.fc-card-heading p{margin:5px 0 0;color:#64748b;font-size:12px;line-height:1.5}
+.fc-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.fc-form-grid label,.fc-filters label{display:flex;flex-direction:column;gap:6px;font-weight:750;font-size:12px;color:#334155;min-width:0}
+.fc-form-grid .fc-wide{grid-column:1/-1}
+.fc-form-grid select,.fc-form-grid textarea,.fc-filters input,.fc-filters select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;border:1px solid #d7dee8;border-radius:10px;padding:10px 12px;background:#fff;color:#172033;font-family:inherit;font-size:13px;font-weight:500;outline:none}
+.fc-form-grid textarea{resize:vertical;line-height:1.55;min-height:116px}
+.fc-form-grid select:focus,.fc-form-grid textarea:focus,.fc-filters input:focus,.fc-filters select:focus{border-color:var(--fc-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--fc-accent) 12%,transparent)}
+.fc-char-count{font-size:11px;text-align:right;color:#64748b;margin-top:7px}
+.fc-actions{display:flex;justify-content:flex-end;gap:10px;margin:14px 0 0}
+.fc-actions button,.fc-modal-footer button{border:0;border-radius:10px;padding:0 18px;font-weight:800;cursor:pointer;min-height:42px;font-size:13px}
+.fc-secondary{background:#eef2f7;color:#334155}
+.fc-primary{background:#f97316;color:#fff;box-shadow:0 5px 12px rgba(249,115,22,.2)}
+.fc-teacher .fc-primary{background:#1d4ed8;box-shadow:0 5px 12px rgba(29,78,216,.18)}
+.fc-school .fc-primary{background:#0f766e;box-shadow:0 5px 12px rgba(15,118,110,.16)}
+.fc-primary:disabled{opacity:.55;cursor:not-allowed}
+.fc-subheading{margin:20px 24px 12px;padding:12px 15px;border:1px solid var(--fc-border);border-radius:12px;background:linear-gradient(135deg,var(--fc-soft),#fff 80%);color:#172033;font-size:15px;font-weight:850;letter-spacing:-.15px}
+.fc-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.fc-search-label{grid-column:span 1}
+.fc-table-wrap{margin:0 24px 18px;overflow:auto;max-height:42vh;max-height:42dvh;border:1px solid #e2e8f0;border-radius:12px;overscroll-behavior:contain}
+.fc-table{width:100%;min-width:760px;border-collapse:collapse;font-size:12px}
+.fc-table th,.fc-table td{padding:11px 12px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;line-height:1.45}
+.fc-table th{position:sticky;top:0;background:#f1f5f9;color:#334155;z-index:1;white-space:nowrap;font-size:10px;font-weight:850;letter-spacing:.25px}
+.fc-explanation-cell{min-width:210px;max-width:330px;white-space:pre-wrap;overflow-wrap:anywhere}
+.fc-empty{text-align:center!important;color:#64748b;padding:24px!important}
+.fc-row-actions{display:flex;flex-direction:column;gap:7px;min-width:100px}
+.fc-open-record,.fc-status-select{border:0;border-radius:8px;padding:7px 9px;font-weight:800;cursor:pointer;font:inherit;font-size:12px}
+.fc-open-record.is-unread{background:#dbeafe;color:#1d4ed8}
+.fc-open-record.is-read{background:#f1f5f9;color:#475569}
+.fc-status-select.fc-open{background:#fee2e2;color:#b91c1c}
+.fc-status-select.fc-closed{background:#dcfce7;color:#166534}
+.fc-error{margin:12px 24px 0;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.5}
+.fc-detail-panel{margin:12px 24px 0;border:1px solid #cbd5e1;border-left:4px solid var(--fc-accent);border-radius:12px;padding:14px;background:#f8fafc}
+.fc-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fc-detail-head h3{font-size:15px;margin:0;color:#1e293b}
+.fc-detail-head button{border:0;border-radius:50%;width:30px;height:30px;font-size:21px;cursor:pointer;background:#e2e8f0;color:#334155}
+.fc-detail-panel dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.fc-detail-panel dl div{min-width:0}
+.fc-detail-panel dt{font-size:11px;color:#64748b;font-weight:800}
+.fc-detail-panel dd{margin:3px 0 0;font-size:13px;color:#1e293b;overflow-wrap:anywhere}
+.fc-detail-explanation{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;margin:0;font-size:13px;line-height:1.55}
+.fc-load-more{display:flex;justify-content:center;padding:14px}
+.fc-load-more button{border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;padding:10px 18px;font-weight:800;cursor:pointer}
+.fc-load-more button:disabled{opacity:.55}
+.fc-modal-footer{display:flex;justify-content:flex-end;margin:0 24px 18px}
+.fc-backdrop button:focus-visible,.fc-modal input:focus-visible,.fc-modal select:focus-visible,.fc-modal textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--fc-accent) 28%,transparent);outline-offset:2px}
+
+@media(min-width:641px) and (max-width:1024px){
+  .fc-modal{width:min(720px,100%);max-height:94vh;max-height:94dvh}
+  .fc-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fc-table-wrap{max-height:40dvh}
+  .fc-tag{right:14px;bottom:calc(124px + env(safe-area-inset-bottom))}
+  .fc-tag.fc-school{bottom:calc(62px + env(safe-area-inset-bottom))}
+}
+@media(max-width:640px){
+  .fc-tag{right:12px;bottom:calc(112px + env(safe-area-inset-bottom));min-height:33px;padding:9px 14px;font-size:12px;max-width:calc(100vw - 24px)}
+  .fc-tag.fc-school{bottom:calc(58px + env(safe-area-inset-bottom))}
+  .fc-count{font-size:9px;padding:3px 6px}
+  .fc-backdrop{padding:0;align-items:end}
+  .fc-modal{width:100%;max-height:96vh;max-height:96dvh;border-radius:20px 20px 0 0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .fc-heading{padding:17px 14px 13px}
+  .fc-heading-card{padding:12px 46px 12px 13px;border-radius:13px}
+  .fc-heading h2{font-size:20px;margin:6px 0 5px}
+  .fc-heading p{font-size:12px}
+  .fc-x{right:14px;top:14px;width:32px;height:32px;font-size:22px}
+  .fc-form-card,.fc-filter-card{margin:13px 12px 0;padding:13px;border-radius:13px}
+  .fc-card-heading{padding:11px 12px;margin-bottom:13px;border-radius:11px}
+  .fc-card-heading h3{font-size:16px}
+  .fc-card-heading p{font-size:11px}
+  .fc-form-grid{grid-template-columns:1fr;gap:12px}
+  .fc-form-grid .fc-wide{grid-column:auto}
+  .fc-form-grid textarea{min-height:108px}
+  .fc-actions{margin-top:12px}
+  .fc-actions button{flex:1}
+  .fc-filters{grid-template-columns:1fr 1fr;gap:9px}
+  .fc-filters .fc-search-label{grid-column:1/-1}
+  .fc-subheading{margin:14px 12px 10px;padding:10px 12px;font-size:14px}
+  .fc-table-wrap{margin:0 12px 13px;max-height:38dvh}
+  .fc-table{min-width:700px}
+  .fc-detail-panel{margin:10px 12px 0}
+  .fc-detail-panel dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fc-error{margin:10px 12px 0}
+  .fc-modal-footer{margin:0 12px 12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .fc-modal{animation:fc-enter .16s ease-out}
+  @keyframes fc-enter{from{opacity:.8;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+}
+/* V47 — shared dialog geometry and history/inbox viewport correction.
+   Feature-scoped overrides only; existing colours, cards, headings and controls are retained. */
+.fc-backdrop{
+  padding:clamp(10px,2vw,24px);
+}
+.fc-modal{
+  width:min(1120px,100%);
+  max-width:calc(100vw - 32px);
+  max-height:min(94vh,1040px);
+  max-height:min(94dvh,1040px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+.fc-heading,
+.fc-form-card,
+.fc-filter-card,
+.fc-subheading,
+.fc-detail-panel,
+.fc-error,
+.fc-load-more,
+.fc-modal-footer{
+  flex-shrink:0;
+}
+.fc-table-wrap{
+  box-sizing:border-box;
+  flex:0 0 auto;
+  min-height:240px;
+  max-height:46vh;
+  max-height:46dvh;
+  overflow:auto;
+  scrollbar-gutter:stable;
+  -webkit-overflow-scrolling:touch;
+}
+
+@media(min-width:641px) and (max-width:1024px){
+  .fc-backdrop{padding:14px}
+  .fc-modal{
+    width:min(940px,100%);
+    max-width:calc(100vw - 28px);
+    max-height:95vh;
+    max-height:95dvh;
+  }
+  .fc-table-wrap{
+    min-height:220px;
+    max-height:42vh;
+    max-height:42dvh;
+  }
+}
+
+@media(max-width:640px){
+  .fc-backdrop{
+    padding:0;
+    align-items:end;
+  }
+  .fc-modal{
+    width:100%;
+    max-width:100%;
+    max-height:97vh;
+    max-height:97dvh;
+    border-radius:20px 20px 0 0;
+    overflow-x:hidden;
+    overflow-y:auto;
+    padding-bottom:calc(12px + env(safe-area-inset-bottom));
+  }
+  .fc-table-wrap{
+    min-height:190px;
+    max-height:34vh;
+    max-height:34dvh;
+    margin-bottom:13px;
+    overscroll-behavior-x:contain;
+    overscroll-behavior-y:contain;
+  }
+  .fc-table{
+    min-width:700px;
+  }
+}
+
+
+/* V48 — school-admin reviewer workspace density and reliable inbox scrolling.
+   The reviewer filter heading is removed only from the school-admin filter card
+   at every viewport size. Student form/history and teacher presentation remain intact. */
+.fc-modal.fc-school .fc-filter-card > .fc-card-heading{
+  display:none;
+}
+.fc-modal.fc-school .fc-filter-card{
+  margin-top:10px;
+  padding-top:10px;
+  padding-bottom:10px;
+}
+.fc-modal.fc-school .fc-filters{
+  gap:7px 9px;
+}
+.fc-modal.fc-school .fc-filters label{
+  gap:4px;
+}
+.fc-modal.fc-school .fc-filters input,
+.fc-modal.fc-school .fc-filters select{
+  min-height:36px;
+  padding:7px 10px;
+}
+.fc-modal.fc-school .fc-subheading{
+  margin-top:12px;
+  margin-bottom:8px;
+  padding-top:9px;
+  padding-bottom:9px;
+}
+
+/* Desktop only: reserve a definite, independently scrollable viewport for
+   the school inbox instead of relying on max-height with an auto-height flex item. */
+@media(min-width:1025px){
+  .fc-modal.fc-school .fc-filter-card{
+    margin-top:9px;
+    padding:9px 14px;
+  }
+  .fc-modal.fc-school .fc-filters{
+    gap:6px 9px;
+  }
+  .fc-modal.fc-school .fc-table-wrap{
+    box-sizing:border-box;
+    flex:0 0 auto;
+    height:clamp(320px,50dvh,560px);
+    min-height:320px;
+    max-height:none;
+    overflow-x:auto;
+    overflow-y:scroll;
+    overscroll-behavior:contain;
+    scrollbar-gutter:stable;
+    -webkit-overflow-scrolling:touch;
+  }
+}
+
+
+/* V49 — allow wheel/touch scrolling to chain from the records viewport to the modal.
+   At the top/bottom of the table, continued scrolling now moves the dialog itself
+   instead of being trapped by the table's overscroll containment. */
+.fc-table-wrap{
+  overscroll-behavior-y:auto;
+}
+@media(min-width:1025px){
+  .fc-modal.fc-school .fc-table-wrap{
+    overscroll-behavior-y:auto;
+  }
+}

@@ -7,6 +7,7 @@ import TeacherHeader from "./TeacherHeader";
 import TeacherSidebar from "./TeacherSidebar";
 import PortalManual from "../../components/portalManual/PortalManual";
 import PortalReferralWidget from "../../domains/schoolReferrals/components/PortalReferralWidget";
+import FeedbackComplaintsWidget from "../../domains/feedbackComplaints/components/FeedbackComplaintsWidget";
 
 import TeacherHome from "./TeacherHome";
 import TeacherDashboardPage from "../../domains/teacherDashboard/pages/TeacherDashboardPage";
@@ -274,6 +275,7 @@ export default function TeacherLayout({ onLogout }: Props) {
       {enabledTabs.includes("dashboard") ? <TeacherDailyDoubtAcknowledgement /> : null}
       <PortalManual role="teacher" activePage={activePage} />
       <PortalReferralWidget portal="teacher" />
+      <FeedbackComplaintsWidget portal="teacher" />
       </>
     </AcademicYearProvider>
   );

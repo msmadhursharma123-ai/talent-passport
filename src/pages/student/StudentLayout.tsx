@@ -3,6 +3,7 @@ import SchoolPostFeed from "../../domains/schoolIntelligence/components/SchoolPo
 import { AcademicYearProvider } from "../../domains/academicYear/context/AcademicYearContext";
 import PortalManual from "../../components/portalManual/PortalManual";
 import PortalReferralWidget from "../../domains/schoolReferrals/components/PortalReferralWidget";
+import FeedbackComplaintsWidget from "../../domains/feedbackComplaints/components/FeedbackComplaintsWidget";
 
 export type StudentTab =
   | "dna-radar"
@@ -96,6 +97,7 @@ export default function StudentLayout({
     </div>
       <PortalManual role="student" />
       <PortalReferralWidget portal="student" />
+      <FeedbackComplaintsWidget portal="student" />
     </AcademicYearProvider>
   );
 }

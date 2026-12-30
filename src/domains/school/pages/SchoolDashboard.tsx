@@ -14,6 +14,7 @@ import { AcademicYearProvider, useAcademicYearContext } from "../../academicYear
 import AcademicYearSelector from "../../academicYear/components/AcademicYearSelector";
 import PortalManual from "../../../components/portalManual/PortalManual";
 import LearningEvidencePanel from "../../learningEvidenceEngine/components/LearningEvidencePanel";
+import FeedbackComplaintsWidget from "../../feedbackComplaints/components/FeedbackComplaintsWidget";
 
 interface Props { onLogout: () => void; }
 type Tab = "overview" | "teachers" | "classrooms" | "academic" | "ptm" | "lesson-plans" | "unit-tests" | "exam-papers" | "worksheets" | "star-performers" | "learning-evidence";
@@ -91,5 +92,6 @@ function SchoolDashboardContent({ onLogout }: Props) {
       @media(max-width:600px){.school-nav{gap:7px;padding:7px 9px}.school-brand b{font-size:9px}.school-brand-mark{width:25px;height:25px;border-radius:7px}.school-nav-tabs{gap:5px}.school-nav-tabs button{padding:7px 8px;border-radius:8px;font-size:7px}.school-logout{padding:7px 9px;border-radius:8px;font-size:7px}}
     `}</style>
     <PortalManual role="school" activePage={tab} />
+    <FeedbackComplaintsWidget portal="school" />
   </div>;
 }
