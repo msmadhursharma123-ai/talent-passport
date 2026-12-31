@@ -17,9 +17,10 @@ import ScholarshipCouponPanel from "../../admissionScholarship/components/Schola
 import ScholarshipFeeReportHistory from "../../admissionScholarship/components/ScholarshipFeeReportHistory";
 import "../../admissionScholarship/styles/scholarship.css";
 import StudentTrackingTab from "../studentTracking/StudentTrackingTab";
+import GeneralEnquiryTab from "../generalEnquiry/components/GeneralEnquiryTab";
 import { downloadAdmissionReportPdf } from "../services/AdmissionReportPdfService";
 
-type Tab = "dna" | "challenge" | "scholarship" | "student-tracking" | "ptm" | "history";
+type Tab = "general-enquiry" | "dna" | "challenge" | "scholarship" | "student-tracking" | "ptm" | "history";
 type DNAStage = "profile" | "questionnaire" | "report";
 
 function createSubmissionKey(): string {
@@ -157,6 +158,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
         <button type="button" className="admission-icon-button" onClick={()=>{historyReportRequestRef.current += 1;onClose();}} aria-label="Close New Enrollment Application" disabled={busy || scholarshipBusy || historyPdfBusy}>×</button>
       </header>
       <nav className={`admission-tabs ${tab === "student-tracking" ? "admission-tabs--student-tracking" : ""}`} aria-label="Enrollment application sections">
+        <button type="button" className={tab==="general-enquiry"?"is-active":""} aria-selected={tab==="general-enquiry"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("general-enquiry");setHistoryReport(null);}}>General Enquiry</button>
         <button type="button" className={tab==="dna"?"is-active":""} aria-selected={tab==="dna"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("dna");setHistoryReport(null);}}>New User DNA</button>
         <button type="button" className={tab==="challenge"?"is-active":""} aria-selected={tab==="challenge"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("challenge");setHistoryReport(null);}}>Student Analysis</button>
         <button type="button" className={tab==="student-tracking"?"is-active":""} aria-selected={tab==="student-tracking"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("student-tracking");setHistoryReport(null);}}>School Tracking</button>
@@ -165,6 +167,7 @@ export default function NewEnrollmentApplicationPopup({ onClose, onLogout, schoo
         <button type="button" className={tab==="history"?"is-active":""} aria-selected={tab==="history"} disabled={busy || scholarshipBusy || historyPdfBusy} onClick={()=>{historyReportRequestRef.current += 1;setTab("history");setHistoryReport(null);}}>Application History</button>
       </nav>
       <main className="admission-modal-content">
+        {tab==="general-enquiry" && <GeneralEnquiryTab schoolName={schoolName} />}
         <section hidden={tab!=="dna"}>
           {stage==="profile" && <ApplicantProfileForm initialValue={applicant} onSubmit={value=>{setApplicant(value);setStage("questionnaire");setSaveError("");}} busy={busy}/>}
           {stage==="questionnaire" && applicant && <>

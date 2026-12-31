@@ -448,7 +448,7 @@ export default function PortalReferralWidget({ portal }: Props) {
   if (!ready || !actorUuid || !schoolUuid || !actorName?.trim() || !hasSchoolName) return null;
 
   return <>
-    <button type="button" className={`tp-referral-fab tp-referral-fab-${portal}`} onClick={openReferralForm} aria-label={`Open ${portal} referral form`}>Refer</button>
+    <button type="button" className={`tp-referral-fab tp-referral-fab-${portal}`} onClick={openReferralForm} aria-label={`Open ${portal} referral form`}>{portal === "student" ? "Bring-a-Friend" : "Refer"}</button>
     {promptOpen && createPortal(<div className={`tp-referral-prompt-backdrop tp-referral-${portal}`} role="presentation">
       <section ref={dialogRef} tabIndex={-1} className="tp-referral-prompt" role="dialog" aria-modal="true" aria-labelledby="tp-referral-prompt-title">
         <button type="button" className="tp-referral-close" onClick={() => void finishPrompt("dismissed")} disabled={!promptRendered || promptActionBusy || (responseChoiceRef.current !== null && responseChoiceRef.current !== "dismissed")} aria-label="Close recommendation prompt">{responseChoiceRef.current === "dismissed" && promptError ? "Retry" : "×"}</button>
