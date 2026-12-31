@@ -381,6 +381,82 @@ function makeDesktopReportClone(source: HTMLElement): { host: HTMLDivElement; re
   return { host, report };
 }
 
+
+/**
+ * Creates an export-only clone at the source element's current rendered width.
+ * This mode is intentionally opt-in: existing admission-report callers retain
+ * the historical fixed desktop capture and A4 pagination behaviour.
+ */
+function makeSourceElementClone(source: HTMLElement): { host: HTMLDivElement; report: HTMLDivElement; width: number; viewportWidth: number; viewportHeight: number } {
+  const rect = source.getBoundingClientRect();
+  const width = Math.ceil(rect.width);
+  if (!Number.isFinite(width) || width < 1) {
+    throw new Error("The card is not visible at a measurable width. Please reopen the card and try downloading again.");
+  }
+
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.position = "fixed";
+  host.style.left = "0";
+  host.style.top = "0";
+  host.style.width = `${width}px`;
+  host.style.minWidth = `${width}px`;
+  host.style.maxWidth = `${width}px`;
+  host.style.height = "1px";
+  host.style.overflow = "hidden";
+  host.style.boxSizing = "border-box";
+  host.style.pointerEvents = "none";
+  host.style.zIndex = "-1";
+  host.style.background = "#FFFFFF";
+
+  const report = source.cloneNode(true) as HTMLDivElement;
+  const pseudoCompatibilityCss = inlineModernComputedColors(source, report);
+  report.classList.add("admission-report-pdf-source-root");
+  report.style.display = "block";
+  report.style.position = "absolute";
+  report.style.top = "0";
+  report.style.left = "0";
+  report.style.transform = "none";
+  report.style.flex = "none";
+  report.style.width = `${width}px`;
+  report.style.minWidth = `${width}px`;
+  report.style.maxWidth = `${width}px`;
+  report.style.height = "auto";
+  report.style.minHeight = "0";
+  report.style.maxHeight = "none";
+  report.style.margin = "0";
+  report.style.boxSizing = "border-box";
+  report.style.overflow = "visible";
+  // The source card may inherit typography from a portal-specific wrapper.
+  // Preserve those root inherited values because the export clone is mounted
+  // under document.body rather than under that live wrapper.
+  const sourceComputedStyle = window.getComputedStyle(source);
+  report.style.fontFamily = sourceComputedStyle.fontFamily;
+  report.style.fontSize = sourceComputedStyle.fontSize;
+  report.style.fontWeight = sourceComputedStyle.fontWeight;
+  report.style.lineHeight = sourceComputedStyle.lineHeight;
+  report.style.letterSpacing = sourceComputedStyle.letterSpacing;
+  report.style.color = sourceComputedStyle.color;
+  report.style.direction = sourceComputedStyle.direction;
+
+  if (pseudoCompatibilityCss) {
+    const compatibilityStyle = document.createElement("style");
+    compatibilityStyle.setAttribute("data-admission-report-pdf-color-compat", "true");
+    compatibilityStyle.textContent = pseudoCompatibilityCss;
+    host.appendChild(compatibilityStyle);
+  }
+
+  host.appendChild(report);
+  document.body.appendChild(host);
+  return {
+    host,
+    report,
+    width,
+    viewportWidth: Math.max(1, Math.ceil(window.innerWidth || width)),
+    viewportHeight: Math.max(1, Math.ceil(window.innerHeight || 1)),
+  };
+}
+
 function waitForCurrentReportSections(root: HTMLElement, timeoutMs = 45_000): Promise<void> {
   const pendingLabels = [
     "Checking coupon status…",
@@ -561,13 +637,19 @@ function safeFilePart(value: string): string {
 }
 
 /**
- * Exports the report DOM currently shown in Application History. The cloned
- * report is captured at a fixed desktop width for every initiating device.
- * Modern CSS colors are converted only on the temporary cloned report. The live
- * report and application stylesheets are never mutated, so success and failure
- * cleanup remove only temporary export DOM.
+ * Exports a report using the historical fixed desktop/A4 capture by default.
+ * Callers may explicitly opt into source-element capture for compact cards that
+ * must retain their currently rendered responsive dimensions. Modern CSS colors
+ * are converted only on the temporary clone; live DOM and stylesheets are never
+ * mutated, and cleanup removes only temporary export DOM.
  */
-export async function downloadAdmissionReportPdf(source: HTMLElement, studentName: string): Promise<void> {
+export type AdmissionReportPdfOptions = { captureMode?: "desktop-report" | "source-element" };
+
+export async function downloadAdmissionReportPdf(
+  source: HTMLElement,
+  studentName: string,
+  options: AdmissionReportPdfOptions = {},
+): Promise<void> {
   await waitForCurrentReportSections(source);
   if (document.fonts?.ready) await document.fonts.ready;
 
@@ -575,21 +657,29 @@ export async function downloadAdmissionReportPdf(source: HTMLElement, studentNam
   let report: HTMLDivElement | null = null;
   let canvas: HTMLCanvasElement | null = null;
   try {
-    const clone = makeDesktopReportClone(source);
+    const sourceElementMode = options.captureMode === "source-element";
+    const sourceClone = sourceElementMode ? makeSourceElementClone(source) : null;
+    const clone = sourceClone ?? makeDesktopReportClone(source);
     host = clone.host;
     report = clone.report;
     await waitForImages(report);
 
-    const width = DESKTOP_CAPTURE_WIDTH;
+    const width = sourceClone?.width ?? DESKTOP_CAPTURE_WIDTH;
     const reportHeight = Math.max(1, Math.ceil(report.scrollHeight));
-    const pageWidth = 210;
-    const pageHeight = 297;
-    // One capture is exactly one A4 page in CSS pixels. The resulting canvas
-    // therefore remains bounded regardless of the full report's total height.
-    const pageCaptureHeight = (width * pageHeight) / pageWidth;
-    const slices = calculatePaginationAwareSlices(report, reportHeight, pageCaptureHeight);
+    // Source-element mode preserves the currently rendered card aspect ratio
+    // and fits the complete card on one page. The default report mode remains
+    // the historical A4 multi-page export for all existing callers.
+    const sourceAspectRatio = width / reportHeight;
+    const pageWidth = sourceElementMode ? Math.min(210, 297 * sourceAspectRatio) : 210;
+    const pageHeight = sourceElementMode ? pageWidth / sourceAspectRatio : 297;
+    const pageCaptureHeight = sourceElementMode ? reportHeight : (width * pageHeight) / pageWidth;
+    const slices = sourceElementMode
+      ? [{ sourceY: 0, height: reportHeight }]
+      : calculatePaginationAwareSlices(report, reportHeight, pageCaptureHeight);
     const preferredScale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    const pdf = sourceElementMode
+      ? new jsPDF({ orientation: pageWidth >= pageHeight ? "landscape" : "portrait", unit: "mm", format: [pageWidth, pageHeight], compress: true })
+      : new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     let pageIndex = 0;
 
     for (const slice of slices) {
@@ -606,8 +696,8 @@ export async function downloadAdmissionReportPdf(source: HTMLElement, studentNam
         logging: false,
         width,
         height: sliceHeight,
-        windowWidth: DESKTOP_VIEWPORT_WIDTH,
-        windowHeight: Math.max(900, Math.ceil(sliceHeight)),
+        windowWidth: sourceClone?.viewportWidth ?? DESKTOP_VIEWPORT_WIDTH,
+        windowHeight: sourceClone?.viewportHeight ?? Math.max(900, Math.ceil(sliceHeight)),
         scrollX: 0,
         scrollY: 0,
         imageTimeout: IMAGE_SETTLE_TIMEOUT_MS,
@@ -619,7 +709,7 @@ export async function downloadAdmissionReportPdf(source: HTMLElement, studentNam
       });
       const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
       if (pageIndex > 0) pdf.addPage("a4", "portrait");
-      const renderedHeight = Math.min(pageHeight, (canvas.height * pageWidth) / canvas.width);
+      const renderedHeight = sourceElementMode ? pageHeight : Math.min(pageHeight, (canvas.height * pageWidth) / canvas.width);
       pdf.addImage(jpegBytes, "JPEG", 0, 0, pageWidth, renderedHeight, undefined, "FAST");
 
       // Release each page canvas before allocating the next one. The report

@@ -260,11 +260,11 @@ export default function GeneralEnquiryTab({ schoolName }: { schoolName: string }
   async function downloadCard() {
     if (!cardRef.current || !saved) return;
     try {
-      // Existing PDF service creates a fixed 1320px desktop capture clone,
-      // independent of the source card's mobile viewport width.
-      await downloadAdmissionReportPdf(cardRef.current, `Scholarship-Discovery-${saved.code_no}`);
+      // Opt into source-element capture so the PDF uses this card's rendered
+      // width and responsive viewport while leaving other PDF callers unchanged.
+      await downloadAdmissionReportPdf(cardRef.current, `Scholarship-Discovery-${saved.code_no}`, { captureMode: "source-element" });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to download the invitation card.");
+      setError(cause instanceof Error ? cause.message : "Unable to download the student discovery pass.");
     }
   }
 
@@ -302,11 +302,31 @@ export default function GeneralEnquiryTab({ schoolName }: { schoolName: string }
       </form>
     </section>
     {error && <div className="admission-error" role="alert">{error}</div>}
-    {saved && <section className="ge-result"><div className="ge-result-toolbar"><div><span className="ge-kicker">APPOINTMENT CONFIRMED</span><h3>Scholarship discovery invitation</h3></div><button type="button" className="admission-primary" onClick={() => void downloadCard()}>Download</button></div>
+    {saved && <section className="ge-result"><div className="ge-result-toolbar"><div><span className="ge-kicker">APPOINTMENT CONFIRMED</span><h3>Student discovery pass</h3></div><button type="button" className="admission-primary" onClick={() => void downloadCard()}>Download</button></div>
       <div className="ge-pass" ref={cardRef}>
-        <div className="ge-pass-top"><span className="ge-pass-brand">{schoolName}</span><span className="ge-pass-invite">SCHOLARSHIP INVITATION</span><h2>{schoolName} Invites you for a scholarship task !</h2><h3>Let&apos;s discover your child&apos;s {firstName(saved.student_name)} potential!</h3><p>An engaging six-game experience designed to discover your child&apos;s strengths, abilities and potential.</p></div>
-        <div className="ge-pass-identity"><div className="ge-pass-identity-head"><span>STUDENT DETAILS</span><b>Code no : {saved.code_no}</b></div><strong>{saved.student_name}</strong><span>{`Admission seeking: ${saved.admission_class === "Post-12th / Higher Education" ? saved.admission_class : `Class ${saved.admission_class}`}`}</span><div className="ge-pass-visit"><div><small>VISIT DATE</small><b>{formatDate(saved.visit_at)}</b></div><div><small>TIME</small><b>{formatTime(saved.visit_at)}</b></div></div></div>
-        <div className="ge-pass-bottom"><strong>Your child is invited to participate in six engaging discovery games.</strong><p>Please bring:</p><ul><li>Pen</li><li>Compass box</li><li>Mother and father are encouraged to accompany the child.</li></ul><h3>Your discovery journey awaits!</h3><p>Our school team will contact you 24 hours before your scheduled visit.</p></div>
+        <header className="ge-pass-header">
+          <div className="ge-pass-school-mark" aria-hidden="true">{schoolName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</div>
+          <div className="ge-pass-school"><span className="ge-pass-overline">OFFICIAL SCHOOL PASS</span><h2>{schoolName}</h2><p>Invites you for a scholarship task !</p></div>
+          <div className="ge-pass-type"><span>STUDENT</span><strong>DISCOVERY PASS</strong></div>
+        </header>
+        <div className="ge-pass-main">
+          <div className="ge-pass-code"><span>PASS CODE</span><strong>{saved.code_no}</strong><small>SCHOLARSHIP DISCOVERY</small></div>
+          <div className="ge-pass-student">
+            <span className="ge-pass-section-label">STUDENT IDENTITY</span>
+            <span className="ge-pass-field-label">STUDENT NAME</span>
+            <strong className="ge-pass-student-name">{saved.student_name}</strong>
+            <div className="ge-pass-admission"><span>ADMISSION SEEKING</span><strong>{saved.admission_class === "Post-12th / Higher Education" ? saved.admission_class : `Class ${saved.admission_class}`}</strong></div>
+          </div>
+          <div className="ge-pass-appointment">
+            <div><span>VISIT DATE</span><strong>{formatDate(saved.visit_at)}</strong></div>
+            <div><span>APPOINTMENT TIME</span><strong>{formatTime(saved.visit_at)}</strong></div>
+          </div>
+        </div>
+        <footer className="ge-pass-footer">
+          <div className="ge-pass-discovery"><strong>Let&apos;s discover {firstName(saved.student_name)}&apos;s potential!</strong><p>An engaging six-game experience designed to discover your child&apos;s strengths, abilities and potential.</p><p>Your child is invited to participate in six engaging discovery games.</p></div>
+          <div className="ge-pass-preparation"><strong>PLEASE BRING</strong><span>Pen</span><span>Compass box</span><p>Mother and father are encouraged to accompany the child.</p></div>
+          <div className="ge-pass-closing"><strong>Your discovery journey awaits!</strong><p>Our school team will contact you 24 hours before your scheduled visit.</p></div>
+        </footer>
       </div>
       <div className="ge-pass-meta">Booking saved successfully · Status: <span className={statusClass(saved.status)}>{STATUS_LABEL[saved.status]}</span></div>
     </section>}
