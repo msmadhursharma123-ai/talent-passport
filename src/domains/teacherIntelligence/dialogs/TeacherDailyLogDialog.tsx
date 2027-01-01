@@ -19,6 +19,7 @@ import {
 import { getStudyMaterialChaptersForTeacher } from "../../studyMaterial/common/studyMaterialRepository";
 import { getSupabaseClient } from "../../../supabaseClient";
 import TeacherDailyLogCrossQuestionBuilder, { createEmptyTeacherCrossQuestion, type TeacherCrossQuestionDraft } from "../components/TeacherDailyLogCrossQuestionBuilder";
+import { generateDailyLogGeminiQuestions, hasTeacherEnteredQuestion } from "../services/TeacherDailyLogGeminiService";
 
 function createClientUuid(): string {
   const webCrypto = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
@@ -87,9 +88,25 @@ export default function TeacherDailyLogDialog({
     createEmptyTeacherCrossQuestion(),
     createEmptyTeacherCrossQuestion(),
   ]);
+  type GeminiQuestionType = TeacherCrossQuestionDraft["questionType"];
+  const [questionEntryMode, setQuestionEntryMode] = useState<"manual" | "assistance">("manual");
+  const [manualCrossQuestions, setManualCrossQuestions] = useState<TeacherCrossQuestionDraft[]>([
+    createEmptyTeacherCrossQuestion(), createEmptyTeacherCrossQuestion(),
+  ]);
+  const [assistanceCrossQuestions, setAssistanceCrossQuestions] = useState<TeacherCrossQuestionDraft[]>([
+    { ...createEmptyTeacherCrossQuestion(), questionType: "MCQ", options: ["", "", "", ""], acceptedAnswers: [] },
+    { ...createEmptyTeacherCrossQuestion(), questionType: "FILL_UPS", options: [], correctIndex: "", acceptedAnswers: [""] },
+  ]);
+  const [assistanceQuestionTypes, setAssistanceQuestionTypes] = useState<[GeminiQuestionType | "", GeminiQuestionType | ""]>(["", ""]);
+
   const [crossQuestionError, setCrossQuestionError] = useState<string | null>(null);
   const [crossQuestionErrorRect, setCrossQuestionErrorRect] = useState<{ top: number; left: number; width: number; height: number; borderRadius: string } | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const geminiRequestVersionRef = useRef(0);
+  const geminiFingerprintRef = useRef("");
+  const geminiDraftFingerprintRef = useRef("");
+  const [geminiStatus, setGeminiStatus] = useState<"idle" | "waiting" | "generating" | "ready" | "error" | "manual">("idle");
+  const [geminiMessage, setGeminiMessage] = useState("");
 
 
   const [topicName, setTopicName] =
@@ -278,7 +295,21 @@ export default function TeacherDailyLogDialog({
     setConceptsCovered([]);
     setSelectedChapter("");
     setManualChapterName("");
-    setCrossQuestions([createEmptyTeacherCrossQuestion(), createEmptyTeacherCrossQuestion()]);
+    const emptyManual: TeacherCrossQuestionDraft[] = [createEmptyTeacherCrossQuestion(), createEmptyTeacherCrossQuestion()];
+    const emptyAssistance: TeacherCrossQuestionDraft[] = [
+      { ...createEmptyTeacherCrossQuestion(), questionType: "MCQ", options: ["", "", "", ""], acceptedAnswers: [] },
+      { ...createEmptyTeacherCrossQuestion(), questionType: "FILL_UPS", options: [], correctIndex: "", acceptedAnswers: [""] },
+    ];
+    setCrossQuestions(emptyManual);
+    setManualCrossQuestions(emptyManual);
+    setAssistanceCrossQuestions(emptyAssistance);
+    setAssistanceQuestionTypes(["", ""]);
+    setQuestionEntryMode("manual");
+    geminiRequestVersionRef.current += 1;
+    geminiFingerprintRef.current = "";
+    geminiDraftFingerprintRef.current = "";
+    setGeminiStatus("idle");
+    setGeminiMessage("");
     setCrossQuestionError(null);
     setCrossQuestionErrorRect(null);
     setPreviousLog(null);
@@ -304,6 +335,154 @@ export default function TeacherDailyLogDialog({
   const selectedAssignment = assignments.find(
     (item) => String(item.id) === selectedAssignmentId
   );
+
+  // V6: Assistance requests are tied to an immutable lesson + format fingerprint.
+  // Existing generated/edited questions are never silently discarded when lesson
+  // context changes; the teacher must explicitly regenerate for the new context.
+  useEffect(() => {
+    // Invalidate every earlier request before evaluating the new state, including
+    // transitions to incomplete lesson context. This closes the old-response race.
+    const version = ++geminiRequestVersionRef.current;
+    if (!open || questionEntryMode !== "assistance") return;
+    const chapter = selectedChapter === OTHER_CHAPTER_VALUE ? manualChapterName.trim() : selectedChapter.trim();
+    const topic = topicName.trim();
+    const concepts: string[] = Array.from(new Set<string>(conceptsCovered.map((x) => String(x).trim()).filter(Boolean)));
+    if (!selectedAssignment || !chapter || !topic || concepts.length < 3) {
+      setGeminiStatus("idle");
+      setGeminiMessage("Complete the chapter, topic and at least three unique subtopics to generate the selected questions.");
+      return;
+    }
+    if (!assistanceQuestionTypes[0] || !assistanceQuestionTypes[1]) {
+      setGeminiStatus("idle");
+      setGeminiMessage("Select a question type for both Question 1 and Question 2. Generation will start automatically after both selections are made.");
+      return;
+    }
+    const selectedQuestionTypes = assistanceQuestionTypes as [GeminiQuestionType, GeminiQuestionType];
+    const fingerprint = JSON.stringify({ assignment: selectedAssignmentId, chapter, topic, concepts, className: selectedAssignment.className, sectionName: selectedAssignment.sectionName, subjectName: selectedAssignment.subjectName, questionTypes: selectedQuestionTypes });
+
+    if (hasTeacherEnteredQuestion(assistanceCrossQuestions)) {
+      if (geminiDraftFingerprintRef.current && geminiDraftFingerprintRef.current !== fingerprint) {
+        geminiRequestVersionRef.current += 1;
+        setGeminiStatus("error");
+        setGeminiMessage("Lesson details changed after these questions were prepared. Your existing questions and edits are preserved. Switch to Manual to continue.");
+      }
+      return;
+    }
+    if (geminiFingerprintRef.current === fingerprint) return;
+    setGeminiStatus("waiting");
+    setGeminiMessage("Lesson details and question formats are ready. Preparing your questions…");
+    const timeout = window.setTimeout(() => {
+      if (version !== geminiRequestVersionRef.current || questionEntryMode !== "assistance" || hasTeacherEnteredQuestion(assistanceCrossQuestions)) return;
+      setGeminiStatus("generating");
+      setGeminiMessage(`Preparing ${selectedQuestionTypes[0]} + ${selectedQuestionTypes[1]} questions…`);
+      void generateDailyLogGeminiQuestions({
+        assignmentId: selectedAssignmentId,
+        chapter,
+        topic,
+        concepts,
+        className: String(selectedAssignment.className ?? ""),
+        subjectName: String(selectedAssignment.subjectName ?? ""),
+        sectionName: String(selectedAssignment.sectionName ?? ""),
+        questionTypes: selectedQuestionTypes,
+      }).then((generated) => {
+        if (version !== geminiRequestVersionRef.current || !open || questionEntryMode !== "assistance" || hasTeacherEnteredQuestion(assistanceCrossQuestions)) return;
+        setAssistanceCrossQuestions(generated);
+        setCrossQuestions(generated);
+        geminiFingerprintRef.current = fingerprint;
+        geminiDraftFingerprintRef.current = fingerprint;
+        setGeminiStatus("ready");
+        setGeminiMessage("Two questions are ready in the existing question templates. Review or edit both before publishing.");
+      }).catch((error) => {
+        if (version !== geminiRequestVersionRef.current) return;
+        setGeminiStatus("error");
+        setGeminiMessage("We couldn’t prepare the selected questions right now. Your lesson details are safe. Please retry, or switch to Manual to enter questions yourself.");
+      });
+    }, 1600);
+    return () => window.clearTimeout(timeout);
+  }, [open, questionEntryMode, selectedAssignmentId, selectedAssignment?.className, selectedAssignment?.sectionName, selectedAssignment?.subjectName, selectedChapter, manualChapterName, topicName, conceptsCovered, assistanceQuestionTypes, assistanceCrossQuestions]);
+
+  function handleQuestionModeChange(nextMode: "manual" | "assistance") {
+    if (nextMode === questionEntryMode) return;
+    geminiRequestVersionRef.current += 1;
+    if (questionEntryMode === "manual") setManualCrossQuestions(crossQuestions);
+    else setAssistanceCrossQuestions(crossQuestions);
+    const nextQuestions = nextMode === "manual" ? manualCrossQuestions : assistanceCrossQuestions;
+    setCrossQuestions(nextQuestions);
+    setQuestionEntryMode(nextMode);
+    setGeminiStatus("idle");
+    setGeminiMessage("");
+    geminiFingerprintRef.current = "";
+  }
+
+  function handleActiveCrossQuestionsChange(next: TeacherCrossQuestionDraft[]) {
+    setCrossQuestions(next);
+    if (questionEntryMode === "manual") setManualCrossQuestions(next);
+    else {
+      geminiRequestVersionRef.current += 1;
+      setAssistanceCrossQuestions(next);
+      if (hasTeacherEnteredQuestion(next)) {
+        const currentChapter = selectedChapter === OTHER_CHAPTER_VALUE ? manualChapterName.trim() : selectedChapter.trim();
+        const currentConcepts = Array.from(new Set<string>(conceptsCovered.map((x) => String(x).trim()).filter(Boolean)));
+        const currentFingerprint = selectedAssignment ? JSON.stringify({
+          assignment: selectedAssignmentId,
+          chapter: currentChapter,
+          topic: topicName.trim(),
+          concepts: currentConcepts,
+          className: selectedAssignment.className,
+          sectionName: selectedAssignment.sectionName,
+          subjectName: selectedAssignment.subjectName,
+          questionTypes: assistanceQuestionTypes,
+        }) : "";
+        if (geminiDraftFingerprintRef.current && currentFingerprint !== geminiDraftFingerprintRef.current) {
+          setGeminiStatus("error");
+          setGeminiMessage("These questions belong to an earlier lesson context. Your edits are preserved, but Assistance publishing is blocked until you regenerate for the current lesson or switch to Manual.");
+        } else {
+          setGeminiStatus("ready");
+          setGeminiMessage("Your edits are protected. Review the two questions before publishing.");
+        }
+      }
+    }
+  }
+
+  function handleAssistanceTypeChange(index: 0 | 1, nextType: GeminiQuestionType | "") {
+    if (assistanceQuestionTypes[index] === nextType) return;
+    if (hasTeacherEnteredQuestion(assistanceCrossQuestions) && !window.confirm("Changing the question format will replace the current Assistance questions and any edits in them. Continue?")) return;
+    geminiRequestVersionRef.current += 1;
+    const nextTypes: [GeminiQuestionType | "", GeminiQuestionType | ""] = [...assistanceQuestionTypes] as [GeminiQuestionType | "", GeminiQuestionType | ""];
+    nextTypes[index] = nextType;
+    setAssistanceQuestionTypes(nextTypes);
+    const nextDrafts = nextTypes.map((type) => {
+      const empty = createEmptyTeacherCrossQuestion();
+      const resolvedType: GeminiQuestionType = type || "MCQ";
+      return { ...empty, questionType: resolvedType, options: resolvedType === "MCQ" ? ["", "", "", ""] : [], correctIndex: "", acceptedAnswers: resolvedType === "FILL_UPS" || resolvedType === "ONE_WORD" ? [""] : [] };
+    });
+    setAssistanceCrossQuestions(nextDrafts);
+    setCrossQuestions(nextDrafts);
+    geminiFingerprintRef.current = "";
+    geminiDraftFingerprintRef.current = "";
+    setGeminiStatus("idle");
+    setGeminiMessage("");
+  }
+
+  function handleRegenerateAssistanceQuestions() {
+    if (!assistanceQuestionTypes[0] || !assistanceQuestionTypes[1]) {
+      setGeminiStatus("idle");
+      setGeminiMessage("Select both question formats before regenerating.");
+      return;
+    }
+    if (hasTeacherEnteredQuestion(assistanceCrossQuestions) && !window.confirm("Regenerating will replace the current Assistance questions and any edits. Your Manual questions will remain unchanged. Continue?")) return;
+    geminiRequestVersionRef.current += 1;
+    const drafts = (assistanceQuestionTypes as [GeminiQuestionType, GeminiQuestionType]).map((type) => {
+      const q = createEmptyTeacherCrossQuestion();
+      return { ...q, questionType: type, options: type === "MCQ" ? ["", "", "", ""] : [], correctIndex: "", acceptedAnswers: type === "FILL_UPS" || type === "ONE_WORD" ? [""] : [] };
+    });
+    setAssistanceCrossQuestions(drafts);
+    setCrossQuestions(drafts);
+    geminiFingerprintRef.current = "";
+    geminiDraftFingerprintRef.current = "";
+    setGeminiStatus("idle");
+    setGeminiMessage("Preparing fresh questions for the selected lesson and formats…");
+  }
 
   // Recognize common Hindi subject labels without changing assignment data.
   // lang="hi" is a browser/IME hint; a web page cannot force the OS keyboard.
@@ -589,6 +768,30 @@ export default function TeacherDailyLogDialog({
           : "Please select a chapter before adding Cross Questions."
       );
       return;
+    }
+
+    if (questionEntryMode === "assistance" && (!assistanceQuestionTypes[0] || !assistanceQuestionTypes[1])) {
+      showCrossQuestionError("Please select a format for both Assistance questions, or switch to Manual.");
+      return;
+    }
+
+    if (questionEntryMode === "assistance" && geminiDraftFingerprintRef.current) {
+      const currentChapter = selectedChapter === OTHER_CHAPTER_VALUE ? manualChapterName.trim() : selectedChapter.trim();
+      const currentConcepts = Array.from(new Set<string>(conceptsCovered.map((x) => String(x).trim()).filter(Boolean)));
+      const currentFingerprint = JSON.stringify({
+        assignment: selectedAssignmentId,
+        chapter: currentChapter,
+        topic: topicName.trim(),
+        concepts: currentConcepts,
+        className: selectedAssignment.className,
+        sectionName: selectedAssignment.sectionName,
+        subjectName: selectedAssignment.subjectName,
+        questionTypes: assistanceQuestionTypes as [GeminiQuestionType, GeminiQuestionType],
+      });
+      if (currentFingerprint !== geminiDraftFingerprintRef.current) {
+        showCrossQuestionError("These Assistance questions belong to an earlier lesson context. Your questions are preserved. Switch to Manual before publishing.");
+        return;
+      }
     }
 
     const normalizedQuestions = crossQuestions.map((question) => ({
@@ -1563,12 +1766,50 @@ export default function TeacherDailyLogDialog({
               PAGE COVERAGE
              ========================================= */}
 
-          {/* V10 multi Cross Question builder. Existing lesson fields remain unchanged. */}
-          <TeacherDailyLogCrossQuestionBuilder
-            questions={crossQuestions}
-            onChange={setCrossQuestions}
-            guidedHighlight={guidedStep === "question" || guidedStep === "options"}
-          />
+          <section aria-label="Cross Question entry method" style={{ marginTop: 14, border: "1px solid #CBD5E1", borderRadius: 14, padding: 12, background: "#FFFFFF" }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 9 }}>Cross Questions</div>
+            <div role="tablist" aria-label="Question entry method" style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, padding: 4, borderRadius: 11, background: "#F1F5F9" }}>
+              <button type="button" role="tab" id="tp-daily-log-manual-tab" aria-controls="tp-daily-log-manual-panel" aria-selected={questionEntryMode === "manual"} onClick={() => handleQuestionModeChange("manual")} style={{ minHeight: 40, border: questionEntryMode === "manual" ? "1px solid #93C5FD" : "1px solid transparent", borderRadius: 8, background: questionEntryMode === "manual" ? "#FFFFFF" : "transparent", color: questionEntryMode === "manual" ? "#1D4ED8" : "#475569", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>Manual</button>
+              <button type="button" role="tab" id="tp-daily-log-assistance-tab" aria-controls="tp-daily-log-assistance-panel" aria-selected={questionEntryMode === "assistance"} onClick={() => handleQuestionModeChange("assistance")} style={{ minHeight: 40, border: questionEntryMode === "assistance" ? "1px solid #86EFAC" : "1px solid transparent", borderRadius: 8, background: questionEntryMode === "assistance" ? "#FFFFFF" : "transparent", color: questionEntryMode === "assistance" ? "#15803D" : "#475569", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>Assistance</button>
+            </div>
+            {questionEntryMode === "manual" ? (
+              <div role="tabpanel" id="tp-daily-log-manual-panel" aria-labelledby="tp-daily-log-manual-tab">
+                <p style={{ margin: "10px 0 0", color: "#64748B", fontSize: 11, lineHeight: 1.5 }}>Create each mandatory Cross Question manually. Choose its type from the existing dropdown and enter its question and answer as before.</p>
+                <TeacherDailyLogCrossQuestionBuilder questions={crossQuestions} onChange={handleActiveCrossQuestionsChange} guidedHighlight={guidedStep === "question" || guidedStep === "options"} />
+              </div>
+            ) : (
+              <div role="tabpanel" id="tp-daily-log-assistance-panel" aria-labelledby="tp-daily-log-assistance-tab">
+                <div style={{ marginTop: 11, padding: "11px 12px", borderRadius: 11, border: "1px solid #BBF7D0", background: "linear-gradient(135deg,#F0FDF4,#F8FAFC)" }}>
+                  <div style={{ color: "#166534", fontSize: 12, fontWeight: 800 }}>Talent Passport Express — Select question types</div>
+                  <div style={{ color: "#475569", fontSize: 11, marginTop: 4, lineHeight: 1.45 }}>Choose the format for each of the two mandatory Cross Questions. Generation starts automatically when the lesson details are complete and have settled.</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,190px),1fr))", gap: 9, marginTop: 10 }}>
+                    {[0, 1].map((index) => (
+                      <label key={index} style={{ display: "block", minWidth: 0, padding: 9, borderRadius: 9, border: "1px solid #D1D5DB", background: "#FFFFFF", color: "#334155", fontSize: 11, fontWeight: 800 }}>
+                        Question {index + 1}
+                        <select value={assistanceQuestionTypes[index]} onChange={(event) => handleAssistanceTypeChange(index as 0 | 1, event.target.value as GeminiQuestionType | "")} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 6, padding: "10px 9px", border: "1px solid #CBD5E1", borderRadius: 8, background: "#FFFFFF", color: "#0F172A", fontSize: 12 }}>
+                          <option value="">Select question type</option>
+                          <option value="MCQ">MCQ</option>
+                          <option value="FILL_UPS">Fill-ups</option>
+                          <option value="TRUE_FALSE">True/False</option>
+                          <option value="ONE_WORD">One-word</option>
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 9, padding: "8px 9px", borderRadius: 8, background: "#DCFCE7", color: "#166534", fontSize: 11, fontWeight: 800 }}>Generation selection: {assistanceQuestionTypes[0] || "Not selected"} + {assistanceQuestionTypes[1] || "Not selected"}</div>
+                </div>
+                <div style={{ marginTop: 10, padding: "10px 11px", borderRadius: 10, border: "1px solid #BFDBFE", background: "#EFF6FF", color: "#1E3A8A" }} aria-live="polite">
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 800 }}><span aria-hidden="true">✦</span> Question Assistance {geminiStatus === "generating" && <span style={{ marginLeft: "auto" }}>Generating…</span>}{geminiStatus === "ready" && <span style={{ marginLeft: "auto", color: "#166534" }}>Ready to review</span>}</div>
+                  <div style={{ marginTop: 5, fontSize: 11, lineHeight: 1.45, color: "#334155" }}>{geminiMessage || "Complete the chapter, topic and at least three unique subtopics. Your two selected question formats will then be prepared automatically."}</div>
+                </div>
+                {assistanceQuestionTypes[0] && assistanceQuestionTypes[1] ? (
+                  <TeacherDailyLogCrossQuestionBuilder questions={crossQuestions} onChange={handleActiveCrossQuestionsChange} fixedQuestionTypes guidedHighlight={guidedStep === "question" || guidedStep === "options"} />
+                ) : (
+                  <div style={{ marginTop: 10, padding: 11, borderRadius: 9, background: "#F8FAFC", color: "#475569", fontSize: 11 }}>Select both question formats above. The two questions will then be prepared automatically in the selected formats.</div>
+                )}
+              </div>
+            )}
+          </section>
 
           <div style={sectionCardStyle}>
             <div style={sectionLabelStyle}>

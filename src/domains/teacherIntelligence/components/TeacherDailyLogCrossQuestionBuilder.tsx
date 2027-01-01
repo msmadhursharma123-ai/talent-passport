@@ -13,6 +13,8 @@ interface Props {
   questions: TeacherCrossQuestionDraft[];
   onChange: (questions: TeacherCrossQuestionDraft[]) => void;
   guidedHighlight?: boolean;
+  /** In Assistance mode, the teacher selects formats above; keep the generated format fixed while editing content. */
+  fixedQuestionTypes?: boolean;
 }
 
 const emptyQuestion = (): TeacherCrossQuestionDraft => ({
@@ -34,12 +36,14 @@ function QuestionCard({
   onChange,
   onRemove,
   canRemove,
+  fixedQuestionTypes = false,
 }: {
   question: TeacherCrossQuestionDraft;
   index: number;
   onChange: (next: TeacherCrossQuestionDraft) => void;
   onRemove: () => void;
   canRemove: boolean;
+  fixedQuestionTypes?: boolean;
 }) {
   const [preview, setPreview] = useState("");
   const [imageViewerUrl, setImageViewerUrl] = useState<string | null>(null);
@@ -87,12 +91,18 @@ function QuestionCard({
 
       <div style={{ marginTop: 10 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>Question type</div>
-        <select value={question.questionType} onChange={(event) => setType(event.target.value as TeacherCrossQuestionDraft["questionType"])} style={{ width: "100%", padding: "10px 11px", border: "1px solid #CBD5E1", borderRadius: 9, background: "#FFFFFF" }}>
-          <option value="MCQ">MCQ</option>
-          <option value="TRUE_FALSE">True / False</option>
-          <option value="FILL_UPS">Fill-ups</option>
-          <option value="ONE_WORD">One-word</option>
-        </select>
+        {fixedQuestionTypes ? (
+          <div aria-readonly="true" style={{ width: "100%", boxSizing: "border-box", padding: "10px 11px", border: "1px solid #CBD5E1", borderRadius: 9, background: "#F8FAFC", color: "#334155", fontWeight: 700 }}>
+            {question.questionType === "TRUE_FALSE" ? "True / False" : question.questionType === "FILL_UPS" ? "Fill-ups" : question.questionType === "ONE_WORD" ? "One-word" : "MCQ"}
+          </div>
+        ) : (
+          <select value={question.questionType} onChange={(event) => setType(event.target.value as TeacherCrossQuestionDraft["questionType"])} style={{ width: "100%", padding: "10px 11px", border: "1px solid #CBD5E1", borderRadius: 9, background: "#FFFFFF" }}>
+            <option value="MCQ">MCQ</option>
+            <option value="TRUE_FALSE">True / False</option>
+            <option value="FILL_UPS">Fill-ups</option>
+            <option value="ONE_WORD">One-word</option>
+          </select>
+        )}
       </div>
 
       <div style={{ marginTop: 10 }}>
@@ -185,7 +195,7 @@ function QuestionCard({
   );
 }
 
-export default function TeacherDailyLogCrossQuestionBuilder({ questions, onChange, guidedHighlight = false }: Props) {
+export default function TeacherDailyLogCrossQuestionBuilder({ questions, onChange, guidedHighlight = false, fixedQuestionTypes = false }: Props) {
   const safeQuestions = questions.length >= 2 ? questions : [emptyQuestion(), emptyQuestion()];
 
   useEffect(() => {
@@ -199,9 +209,13 @@ export default function TeacherDailyLogCrossQuestionBuilder({ questions, onChang
       <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>Cross Questions <span style={{ color: "#DC2626" }}>*</span></div>
       <div style={{ fontSize: 12, color: "#64748B", marginTop: 5, lineHeight: 1.5 }}>Add at least 2 Cross Questions. There is no maximum. Students answer them in order. Correct answers advance automatically; the first wrong answer ends the Cross Question flow.</div>
       {safeQuestions.map((question, index) => (
-        <QuestionCard key={index} question={question} index={index} canRemove={safeQuestions.length > 2} onChange={(next) => onChange(safeQuestions.map((item, i) => i === index ? next : item))} onRemove={() => onChange(safeQuestions.filter((_, i) => i !== index))} />
+        <QuestionCard key={index} question={question} index={index} fixedQuestionTypes={fixedQuestionTypes} canRemove={!fixedQuestionTypes && safeQuestions.length > 2} onChange={(next) => onChange(safeQuestions.map((item, i) => i === index ? next : item))} onRemove={() => onChange(safeQuestions.filter((_, i) => i !== index))} />
       ))}
-      <button type="button" onClick={() => onChange([...safeQuestions, emptyQuestion()])} style={{ marginTop: 12, minHeight: 42, padding: "9px 16px", borderRadius: 9, border: "1px solid #2563EB", background: "#FFFFFF", color: "#1D4ED8", fontWeight: 800, cursor: "pointer" }}>+ Add Cross Question</button>
+      {fixedQuestionTypes ? (
+        <div style={{ marginTop: 10, color: "#64748B", fontSize: 11 }}>Assistance generates exactly the two selected mandatory questions.</div>
+      ) : (
+        <button type="button" onClick={() => onChange([...safeQuestions, emptyQuestion()])} style={{ marginTop: 12, minHeight: 42, padding: "9px 16px", borderRadius: 9, border: "1px solid #2563EB", background: "#FFFFFF", color: "#1D4ED8", fontWeight: 800, cursor: "pointer" }}>+ Add Cross Question</button>
+      )}
     </div>
   );
 }
